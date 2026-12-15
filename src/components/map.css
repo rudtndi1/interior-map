@@ -1,0 +1,42 @@
+.carto-frame,.kakao-wrap{height:100%;width:100%;position:relative;overflow:hidden}
+.atlas-geography,.kakao-canvas{height:100%;width:100%;min-height:200px;background:#c8cecb;z-index:1}
+.atlas-geography .leaflet-tile-pane{filter:saturate(.54) contrast(.96) brightness(.98)}
+.atlas-geography .leaflet-container{font-family:inherit}
+.atlas-pin{--pin:#465763;--pin-border:#e7ece8;filter:drop-shadow(0px 2px 3px #27333366);cursor:pointer}
+.atlas-pin.premium{--pin:#a47e52;--pin-border:#f4e4cd}.atlas-pin.mid{--pin:#536673;--pin-border:#e2e9e9}
+.atlas-pin.value{--pin:#638196;--pin-border:#e3ecf0}.atlas-pin.low{--pin:#729384;--pin-border:#e5eee3}
+.marker-body{display:grid;place-items:center;width:32px;height:32px;background:var(--pin);border:2px solid var(--pin-border);
+ color:#fff8ed;border-radius:9px;position:relative;z-index:2}.marker-tip{position:absolute;left:10px;bottom:5px;
+ width:12px;height:12px;background:var(--pin);border-right:2px solid var(--pin-border);border-bottom:2px solid var(--pin-border);
+ transform:rotate(45deg);z-index:3}.marker-tip:before{content:'';position:absolute;top:-3px;left:-2px;width:12px;height:6px;background:var(--pin)}
+.marker-body svg{position:relative;z-index:4}.atlas-pin:hover{filter:drop-shadow(0 0 3px #fff) brightness(1.07)}
+.project-tip.leaflet-tooltip{font-family:inherit;font-size:11px;color:var(--color-text);background:#26323a;
+ border:1px solid #6a746f;border-radius:4px;box-shadow:var(--shadow)}
+.carto-tools{position:absolute;z-index:450;right:13px;top:39%;display:flex;flex-direction:column;gap:7px}
+.carto-tools>div,.carto-tools .recenter{border:1px solid #b5bfbd;border-radius:5px;background:#f7f8f4;
+ box-shadow:0 2px 6px #1f303526;overflow:hidden}
+.carto-tools button{display:grid;place-items:center;width:31px;height:32px;padding:0;color:#36454b;font-size:22px;line-height:1}
+.carto-tools>div button+button{border-top:1px solid #d4d9d5}.carto-tools button:hover{background:#e3e9e3}
+.map-north{position:absolute;z-index:440;right:20px;top:15px;display:flex;align-items:center;flex-direction:column;
+ color:#36434b;font-size:8px;line-height:1.1;gap:2px;font-weight:700;text-shadow:0 1px 2px #fff}
+.map-providers{position:absolute;z-index:440;right:0;bottom:0;display:flex;align-items:flex-end;gap:6px}
+.map-providers button,.provider-back{display:flex;align-items:center;gap:4px;color:#465259;font-size:9px;
+ border:1px solid #aeb8b7;background:#f6f7f1f0;border-radius:4px;padding:5px 7px;margin-bottom:8px;box-shadow:0 1px 4px #1b282822}
+.map-providers a{background:#f7f7f0cf;color:#546064;text-decoration:none;font-size:8px;padding:2px 4px}
+.atlas-geography .leaflet-control-scale{margin-left:13px;margin-bottom:9px}.leaflet-control-scale-line{font-size:9px;color:#435054;
+ border-color:#637278;background:#ffffff7a;line-height:1.2}
+.coord-notice,.tile-notice{position:absolute;z-index:440;left:13px;bottom:30px;display:flex;align-items:center;gap:6px;
+ background:#253139ed;color:#e0e6e8;padding:8px 10px;border-radius:4px;font-size:10px}.tile-notice{bottom:62px}
+.kakao-wrap{background:#d1d8d6}.kakao-marker{border-radius:4px;background:#394a55;color:white;padding:5px 10px;font-size:11px;border:1px solid #c5b8a4}
+.kakao-message,.kakao-loading{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);width:80%;max-width:340px;
+ padding:22px;text-align:center;border-radius:var(--radius);background:#26313bee;box-shadow:var(--shadow);font-size:13px}
+.kakao-message>svg{display:block;margin:0 auto 10px;color:var(--color-accent)}.kakao-message p{line-height:1.7;font-size:11px;color:#c1cbd0;margin:7px 0}
+.kakao-message button{font-size:11px;color:var(--color-accent);margin-top:6px}.provider-back{position:absolute;z-index:22;bottom:4px;right:10px}
+
+.atlas-group{display:grid;place-items:center;filter:drop-shadow(0 2px 3px #26323855)}
+.atlas-group span{display:grid;place-items:center;min-width:32px;height:29px;padding:0 7px;
+  border-radius:16px;border:2px solid #edf0e8;background:#415862;color:#fff;
+  font:600 12px 'Atlas Sans',sans-serif;font-variant-numeric:tabular-nums}
+.atlas-group:hover span{background:#293f49;border-color:var(--color-accent)}
+.atlas-group-list{display:grid;gap:var(--space-2);max-height:190px;overflow:auto;color:#24363e}
+.atlas-group-list button{text-align:left;color:inherit;border-top:1px solid #ccc;padding:var(--space-2) 0 0}
