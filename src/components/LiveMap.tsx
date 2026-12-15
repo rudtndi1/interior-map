@@ -44,15 +44,24 @@ const markerArt=renderToStaticMarkup(<svg viewBox="0 0 24 24" width="21" height=
   strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round"><path d="M3 21h18M5 20V6l8-3v17m0-11 6 2v9"/>
   <path d="M8.5 8.5v1m0 2v1m0 2v1m7.5-2v1m0 2v1M10.5 20v-2"/></svg>)
 const icons=new Map<string,L.DivIcon>()
-function iconFor(grade:string){
-  if(!icons.has(grade)) icons.set(grade,L.divIcon({className:'atlas-pin '+gradeClass(grade),
+function iconFor(grade:string, selected=false){
+  const key=grade+'|'+selected
+  if(!icons.has(key)) icons.set(key,L.divIcon({className:'atlas-pin '+gradeClass(grade)+(selected?' is-selected':''),
     html:`<span class="marker-body">${markerArt}</span><i class="marker-tip"></i>`,
     iconSize:[32,39],iconAnchor:[16,39],tooltipAnchor:[0,-35]}))
-  return icons.get(grade)!
+  return icons.get(key)!
 }
-export default function LiveMap({projects,onSelect,onSettings,resetKey}: {
-  projects:Project[];onSelect:(p:Project)=>void;onSettings:()=>void;resetKey:number
-}){
+function FocusSelected({project}:{project?:Project}){
+  const map=useMap()
+  useEffect(()=>{
+    if(!project||!hasMapPosition(project)) return
+    map.setView([project.lat!,project.lng!],Math.max(map.getZoom(),13),{animate:true})
+  },[map,project?.id])
+  return null
+}
+export default function LiveMap({projects,onSelect,onSettings,resetKey,selectedId}: {
+  projects:Project[];onSelect:(p:Project)=>void;onSettings?:()=>void;resetKey:number;selectedId?:string|null
+}) {
   const [kakao,setKakao]=useState(false)
   const [tileProblem,setTileProblem]=useState(false)
   const points=useMemo(()=>projects.filter(hasMapPosition),[projects])
@@ -66,15 +75,17 @@ export default function LiveMap({projects,onSelect,onSettings,resetKey}: {
         if(localTiles.has(relative)) (e.tile as HTMLImageElement).src=import.meta.env.BASE_URL+'map/tiles/'+relative
       },tileerror:()=>setTileProblem(true),tileload:()=>setTileProblem(false),
     }}/>
-    <ProjectMarkers points={points} onSelect={onSelect} pin={p=><Marker key={p.id} position={position(p)} icon={iconFor(p.grade)} title={p.name+' · 단지 상세'}
+    <ProjectMarkers points={points} onSelect={onSelect} pin={p=><Marker key={p.id} position={position(p)} icon={iconFor(p.grade,p.id===selectedId)}
+      zIndexOffset={p.id===selectedId?900:0} title={p.name+(selectedId===p.id?' · 선택됨':' · 단지 정보')}
       alt={p.name} eventHandlers={{click:()=>onSelect(p)}}>
       <Tooltip direction="top" className="project-tip">{p.name}{p.sample?' · 예시':''}</Tooltip>
     </Marker>}/>
+    <FocusSelected project={points.find(p=>p.id===selectedId)}/>
     <ViewTools points={points} resetKey={resetKey}/><ScaleControl imperial={false} position="bottomleft"/>
   </MapContainer>
     <div className="map-north" aria-hidden="true"><span>N</span><svg width="15" height="20" viewBox="0 0 15 20">
       <path d="M7.5 1 1 18l6.5-4z" fill="#34434a"/><path d="m7.5 1 6.5 17-6.5-4z" fill="#879399"/></svg></div>
-    {!points.length&&projects.length>0&&<button className="coord-notice" onClick={onSettings}>
+    {!points.length&&projects.length>0&&<button className="coord-notice" onClick={()=>onSettings?.()}>
       <Icon name="info" size={14}/>좌표 미확인 · 단지 목록 이용<Icon name="right" size={11}/></button>}
     {tileProblem&&<div className="tile-notice" role="status">일부 지도를 불러오지 못했습니다.</div>}
     <div className="map-providers"><button onClick={()=>setKakao(true)}><Icon name="layers" size={12}/>카카오 지도</button>

@@ -3,8 +3,12 @@
 .atlas-geography .leaflet-tile-pane{filter:saturate(.54) contrast(.96) brightness(.98)}
 .atlas-geography .leaflet-container{font-family:inherit}
 .atlas-pin{--pin:#465763;--pin-border:#e7ece8;filter:drop-shadow(0px 2px 3px #27333366);cursor:pointer}
-.atlas-pin.premium{--pin:#a47e52;--pin-border:#f4e4cd}.atlas-pin.mid{--pin:#536673;--pin-border:#e2e9e9}
-.atlas-pin.value{--pin:#638196;--pin-border:#e3ecf0}.atlas-pin.low{--pin:#729384;--pin-border:#e5eee3}
+.atlas-pin.premium{--pin:#b0864a;--pin-border:#f6e8cf}.atlas-pin.high{--pin:#c07f51;--pin-border:#f6e1d1}
+.atlas-pin.mid{--pin:#6f7f8c;--pin-border:#e4e9ec}
+.atlas-pin.value{--pin:#5b93bd;--pin-border:#dcebf4}.atlas-pin.low{--pin:#6fa287;--pin-border:#e0efe6}
+.atlas-pin.none{--pin:#8f99a3;--pin-border:#e9edf0}
+.atlas-pin.is-selected{z-index:900!important;filter:drop-shadow(0 0 6px #1c252c66) drop-shadow(0 2px 4px #27333355)}
+.atlas-pin.is-selected .marker-body{transform:scale(1.22);border-width:3px}
 .marker-body{display:grid;place-items:center;width:32px;height:32px;background:var(--pin);border:2px solid var(--pin-border);
  color:#fff8ed;border-radius:9px;position:relative;z-index:2}.marker-tip{position:absolute;left:10px;bottom:5px;
  width:12px;height:12px;background:var(--pin);border-right:2px solid var(--pin-border);border-bottom:2px solid var(--pin-border);
