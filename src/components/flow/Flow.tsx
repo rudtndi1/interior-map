@@ -3,8 +3,13 @@ import type { Project, Page } from '../../types'
 import { grades, gradeClass } from '../../types'
 import { BrandMark, Icon } from '../Icons'
 import LiveMap from '../LiveMap'
+import { Sources } from '../workspace/Sources'
+import { groupMaterials } from '../workspace/MaterialCard'
+import { safeUrl, shown, useRead } from '../workspace/shared'
+import type { RecordCard, Source } from '../workspace/shared'
 import './flow.css'
 
+const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
 function priceText(project: Project) {
   return typeof project.price_per_pyeong === 'number'
     ? `평당 ${Math.round(project.price_per_pyeong).toLocaleString()}만원`
@@ -19,11 +24,20 @@ export function Flow({ projects, loading, error, refresh, navigate }: {
   projects: Project[]; loading: boolean; error?: string; refresh: () => void; navigate: (page: Page) => void
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [stage, setStage] = useState<'map' | 'materials'>('map')
+  const rows = useRead<RecordCard[]>('materials', [])
   const selected = projects.find(project => project.id === selectedId) || null
-  const step: number = 1
+  const projectRows = useMemo(() => selected ? rows.data.filter(row => row.project_id === selected.id) : [], [rows.data, selected])
+  const groups = useMemo(() => groupMaterials(projectRows), [projectRows])
+  const step = stage === 'materials' ? 3 : selected ? 2 : 1
+  const reloadData = () => { rows.reload(); refresh() }
+  function pick(project: Project) {
+    if (project.id !== selectedId) setSelectedId(project.id)
+    setStage('map')
+  }
   return <div className="flow">
     <header className="flow-top">
-      <button type="button" className="flow-brand" onClick={() => { setSelectedId(null) }} aria-label="스펙 아틀라스 지도 홈">
+      <button type="button" className="flow-brand" onClick={() => { setSelectedId(null); setStage('map') }} aria-label="스펙 아틀라스 지도 홈">
         <BrandMark /><span>SPEC<em>ATLAS</em></span>
       </button>
       <ol className="flow-steps" aria-label="진행 단계">
@@ -43,9 +57,11 @@ export function Flow({ projects, loading, error, refresh, navigate }: {
     </header>
     {error && <div className="flow-error" role="status"><Icon name="info" size={15} />{error}</div>}
     {loading ? <div className="flow-loading" role="status"><span className="spinner" />단지를 불러오는 중…</div>
-      : <MapStage projects={projects} selectedId={selectedId} onPick={project => setSelectedId(project.id)} navigate={navigate} />}
-    {/* selected will be used by the project panel in step 2 */}
-    <span hidden>{selected?.id}{refresh ? '' : ''}</span>
+      : stage === 'materials' && selected
+        ? <MaterialsStage project={selected} groups={groups} onBack={() => setStage('map')} />
+        : <MapStage projects={projects} selectedId={selectedId} onPick={pick} navigate={navigate} />}
+    {stage === 'map' && selected && <ProjectPanel key={selected.id} project={selected} materialCount={groups.length}
+      onClose={() => setSelectedId(null)} onMaterials={() => setStage('materials')} onReload={reloadData} />}
   </div>
 }
 
@@ -56,7 +72,6 @@ function MapStage({ projects, selectedId, onPick, navigate }: {
   const [region, setRegion] = useState('')
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(60)
-  const listRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef(new Map<string, HTMLButtonElement>())
   const regions = useMemo(() => sortedUnique(projects.map(project => project.region)), [projects])
   const filtered = useMemo(() => {
@@ -76,7 +91,7 @@ function MapStage({ projects, selectedId, onPick, navigate }: {
     itemRefs.current.get(selectedId)?.scrollIntoView({ block: 'nearest' })
   }, [selectedId, filtered, limit])
   const shown = filtered.slice(0, limit)
-  const active = Object.values(grade ? { grade } : {}).length + (region ? 1 : 0) + (query.trim() ? 1 : 0)
+  const active = (grade ? 1 : 0) + (region ? 1 : 0) + (query.trim() ? 1 : 0)
   return <div className="flow-body">
     <aside className="flow-side" aria-label="단지 목록과 필터">
       <div className="flow-side-head">
@@ -108,7 +123,7 @@ function MapStage({ projects, selectedId, onPick, navigate }: {
           {grades.filter(value => value !== '미지정').map(value => <span key={value}><i className={'grade-dot ' + gradeClass(value)} />{value}</span>)}
         </div>
       </div>
-      <div className="flow-list" ref={listRef} role="list" aria-label="단지 목록">
+      <div className="flow-list" role="list" aria-label="단지 목록">
         {shown.map(project => {
           const isActive = project.id === selectedId
           return <button key={project.id} type="button" role="listitem" ref={element => { if (element) itemRefs.current.set(project.id, element); else itemRefs.current.delete(project.id) }}
@@ -130,5 +145,78 @@ function MapStage({ projects, selectedId, onPick, navigate }: {
     <div className="flow-map" aria-label="단지 분포 지도">
       <LiveMap projects={filtered} onSelect={onPick} onSettings={() => navigate('settings')} resetKey={0} selectedId={selectedId} />
     </div>
+  </div>
+}
+
+function ProjectPanel({ project, materialCount, onClose, onMaterials, onReload }: {
+  project: Project; materialCount: number; onClose: () => void; onMaterials: () => void; onReload: () => void
+}) {
+  const sources = useRead<Source[]>(`material-sources?project_id=${encodeURIComponent(project.id)}`, [])
+  const link = safeUrl(project.link)
+  const amounts = project.models.map(model => model.amount).filter((value): value is number => typeof value === 'number' && value > 0)
+  const low = amounts.length ? Math.min(...amounts) : null
+  const high = amounts.length ? Math.max(...amounts) : null
+  const priceSummary = low == null || high == null ? '미확인' : low === high ? `${number.format(low)}만원` : `${number.format(low)}만원 ~ ${number.format(high)}만원`
+  return <aside className="flow-panel" aria-label="단지 정보">
+    <header className="flow-panel-head">
+      <div>
+        <span className="flow-kicker">단지 정보</span>
+        <h2>{project.name}</h2>
+      </div>
+      <button type="button" className="flow-icon" aria-label="단지 정보 닫기" onClick={onClose}><Icon name="close" size={18} /></button>
+    </header>
+    <div className="flow-panel-body">
+      <div className="flow-grade-line">
+        <span className={'grade-tag ' + gradeClass(project.grade)}><i />{project.grade || '미지정'}</span>
+        <span>가격 기준 등급 · {priceText(project)}</span>
+      </div>
+      <dl className="flow-facts">
+        <div className="flow-fact-wide"><dt>주소</dt><dd>{shown(project.address)}</dd></div>
+        <div><dt>세대수</dt><dd>{project.households != null ? `${number.format(project.households)}세대` : '미확인'}</dd></div>
+        <div><dt>시공사</dt><dd>{shown(project.builder)}</dd></div>
+        <div className="flow-fact-wide"><dt>분양가</dt><dd>{priceSummary}</dd></div>
+        <div className="flow-fact-wide"><dt>공고 링크</dt><dd>{link ? <a className="flow-inline-link" href={link} target="_blank" rel="noreferrer">공고 원문 열기 <Icon name="link" size={13} /></a> : '미확인'}</dd></div>
+      </dl>
+      <button type="button" className="flow-primary" onClick={onMaterials}>
+        <Icon name="layers" size={17} /><span>자재 리스트</span>{materialCount > 0 && <b>{materialCount}개 품목</b>}<Icon name="arrow" size={16} />
+      </button>
+      <details className="flow-panel-more">
+        <summary>더보기 <span>주택형별 분양가 · 첨부 자료</span></summary>
+        <div className="flow-panel-more-body">
+          <section>
+            <h3>주택형별 분양가</h3>
+            {project.models.length ? <div className="flow-table-wrap"><table className="flow-table">
+              <thead><tr><th>주택형</th><th>공급면적</th><th>최고 분양가</th><th>평당가</th></tr></thead>
+              <tbody>{project.models.map((model, index) => {
+                const sqm = typeof model.area === 'number' && model.area > 0 ? model.area : null
+                const amount = typeof model.amount === 'number' && model.amount > 0 ? model.amount : null
+                return <tr key={`${model.type}-${index}`}>
+                  <th scope="row">{model.type || '미확인'}</th>
+                  <td>{sqm ? `${number.format(sqm)}㎡` : '미확인'}</td>
+                  <td>{amount ? `${number.format(amount)}만원` : '미확인'}</td>
+                  <td>{sqm && amount ? `${number.format(amount / sqm * 3.3058)}만원` : '미확인'}</td>
+                </tr>
+              })}</tbody>
+            </table></div> : <p className="flow-muted">확인된 주택형이 없습니다.</p>}
+          </section>
+          <section className="flow-sources">
+            <h3>첨부 자료</h3>
+            <Sources projectId={project.id} items={sources.data} onChange={() => { sources.reload(); onReload() }} />
+          </section>
+        </div>
+      </details>
+    </div>
+  </aside>
+}
+
+function MaterialsStage({ project, groups, onBack }: {
+  project: Project; groups: ReturnType<typeof groupMaterials>; onBack: () => void
+}) {
+  return <div className="flow-materials">
+    <div className="flow-mat-head">
+      <button type="button" className="flow-back" onClick={onBack}><Icon name="arrow" size={15} />단지 정보</button>
+      <div><h1>{project.name}</h1><p>{groups.length ? `${groups.length}개 품목` : '자재가 아직 없습니다'}</p></div>
+    </div>
+    <div className="flow-empty"><strong>{groups.length ? `자재 ${groups.length}개 품목을 불러왔습니다.` : '자재가 아직 없습니다.'}</strong></div>
   </div>
 }
