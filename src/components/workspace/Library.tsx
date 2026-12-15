@@ -4,6 +4,7 @@ import { grades } from '../../types'
 import { Icon } from '../Icons'
 import { BlockHead, Card, Empty, Info, labelProject, isDemo, message, normalized, request, unique, useRead } from './shared'
 import type { RecordCard } from './shared'
+import { PurchaseInfo, PurchaseRequests } from './Purchase'
 export function useBasket() {
   const data = useRead<number[]>('material-basket', [])
   const [busy, setBusy] = useState<number | null>(null)
@@ -43,7 +44,7 @@ export function Library({ rows, projects, basket, open, loading, actual }: { row
       (!filters.item || row.item === filters.item) && (!filters.brand || row.brand === filters.brand) &&
       (!filters.query.trim() || normalized([row.item, row.product, row.brand, row.room, row.unit_type, p?.name, p?.address].join(' ')).includes(normalized(filters.query)))
   })
-  const selects = [['region', '지역'], ['grade', '사용자 등급'], ['room', '공간'], ['item', '품목'], ['brand', '브랜드']] as const
+  const selects = [['region', '지역'], ['grade', '가격 기준 등급'], ['room', '공간'], ['item', '품목'], ['brand', '브랜드']] as const
   const matchedExamples = result.filter(isDemo).length
   const emptyTitle = loading ? '자재 기록을 불러오는 중입니다' : base.length ? '조건에 맞는 자재가 없습니다' : '등록된 정식 자재가 없습니다'
   const emptyDetail = loading ? undefined : base.length ? '검색어를 바꾸거나 필터를 초기화해 보세요.'
@@ -59,7 +60,7 @@ export function Library({ rows, projects, basket, open, loading, actual }: { row
     <Info error>{basket.error}</Info><Info>{basket.notice}</Info>
     {result.length ? <div className="mw-card-grid">{result.map(row => {
       const project = lookup.get(row.project_id)
-      return <Card key={row.id} item={row} project={labelProject(projects, row.project_id)} actions={<>{project && <button className="mw-btn" type="button" onClick={() => open(project)}>단지 상세 <Icon name="arrow" size={14} /></button>}<BasketButton item={row} basket={basket} /></>} />
+      return <Card key={row.id} item={row} project={labelProject(projects, row.project_id)} footer={!isDemo(row) ? <PurchaseInfo item={row} /> : undefined} actions={<>{project && <button className="mw-btn" type="button" onClick={() => open(project)}>단지 상세 <Icon name="arrow" size={14} /></button>}<BasketButton item={row} basket={basket} /></>} />
     })}</div> : <Empty title={emptyTitle} detail={emptyDetail} />}
-  </section></div>
+  </section><PurchaseRequests projects={projects} /></div>
 }

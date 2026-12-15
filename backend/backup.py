@@ -80,7 +80,7 @@ def restore(value: Restore):
             if row['kind'] not in ('managed', 'url', 'text'):
                 raise ValueError()
         for row in tables['material_grades']:
-            if row['grade'] not in ('저가', '중저가', '중가', '프리미엄', '미지정'):
+            if row['grade'] not in ('저가', '중저가', '중가', '고가', '프리미엄', '미지정'):
                 raise ValueError()
         for row in tables['material_draft']:
             if not isinstance(json.loads(row['payload']), dict):

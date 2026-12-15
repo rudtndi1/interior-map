@@ -16,13 +16,11 @@ export function useArchive() {
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
     try {
-      const [actual, mats, grades, sync] = await Promise.all([
-        read<Project[]>('projects'), read<Material[]>('materials'),
-        read<Record<string,string>>('grades'), read<SyncStatus>('sync/status'),
+      const [actual, mats, sync] = await Promise.all([
+        read<Project[]>('projects'), read<Material[]>('materials'), read<SyncStatus>('sync/status'),
       ])
-      setDemoProjects(examples.map(p=>({...p,grade:grades[p.id]||p.grade})))
-      const source = actual
-      setProjects(source.map(p => ({ ...p, grade: grades[p.id] || p.grade || '미지정' })))
+      setDemoProjects(examples)
+      setProjects(actual.map(p => ({ ...p, grade: p.grade || '미지정' })))
       setMaterials(mats)
       setStatus(sync)
       setError('')

@@ -43,7 +43,7 @@
 .map-legend strong{font-size:10px;font-weight:500;color:#dce2e6;margin-right:2px}
 .map-legend>span{display:inline-flex;align-items:center;gap:5px}
 .grade-dot,.grade-tag i{width:6px;height:6px;display:inline-block;border-radius:50%;background:var(--grade)}
-.low{--grade:var(--sage)}.value{--grade:#80a4bd}.mid{--grade:#a8abae}.premium{--grade:#d1a36f}.none{--grade:#69737f}
+.low{--grade:var(--sage)}.value{--grade:#80a4bd}.mid{--grade:#a8abae}.high{--grade:#c58f6a}.premium{--grade:#d1a36f}.none{--grade:#69737f}
 .results-panel{height:var(--panel-height);min-width:0;display:flex;flex-direction:column}
 .results-heading{margin-bottom:12px;min-height:30px}.count-chip{background:#2e3337;color:var(--color-accent);
  font-size:11px;line-height:19px;border-radius:4px;padding:0 6px;letter-spacing:.1px}

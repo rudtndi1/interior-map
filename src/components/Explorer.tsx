@@ -42,7 +42,7 @@ export function Explorer({projects,materials,status,onSelect,navigate,live,onSco
             {filters.district|| (isExample ? '서울특별시' : '대한민국')}
             <Icon name="right" size={11}/><b>{live?`실제 단지 ${mapped.toLocaleString()}곳`:'예시 단지'}</b></span>
         </div>
-        <div className="map-legend"><strong>단지 등급</strong>{grades.map(g=><span key={g}>
+        <div className="map-legend"><strong>가격 기준 등급</strong>{grades.map(g=><span key={g}>
           <i className={'grade-dot '+gradeClass(g)}/>{g}</span>)}</div>
       </section>
       <ProjectList projects={filtered} materials={materials} onSelect={onSelect} onReset={()=>setFilters({...emptyFilters})}/>

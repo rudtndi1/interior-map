@@ -103,8 +103,6 @@ class MaterialInput(BaseModel):
     source: str = Field('', max_length=1000)
     verified_date: str = Field('', max_length=10)
     source_id: int | None = Field(None, gt=0)
-class GradeInput(BaseModel):
-    grade: Literal['', '저가', '중저가', '중가', '프리미엄', '미지정']
 class SourceInput(BaseModel):
     project_id: str = Field(..., min_length=1, max_length=150)
     title: str = Field(..., min_length=1, max_length=200)
@@ -185,19 +183,6 @@ def update_material(material_id: int, value: MaterialInput):
                         source=?, verified_date=?, source_id=?, source_page=?, updated_at=CURRENT_TIMESTAMP WHERE id=?''',
                      (*(data[key] for key in MATERIAL_KEYS), value.source_id, source_page, material_id))
         return material_by_id(conn, material_id)
-@router.get('/grades')
-def grades():
-    with db() as conn:
-        return {row['project_id']: row['grade'] for row in conn.execute('SELECT * FROM material_grades')}
-@router.put('/grades/{project_id}')
-def set_grade(project_id: str, value: GradeInput):
-    key = project_key(project_id)
-    # Keep the row on reset; an absent row means the project default can be used.
-    grade = value.grade or '미지정'
-    with db() as conn:
-        conn.execute('INSERT INTO material_grades(project_id, grade) VALUES (?, ?) '
-                     'ON CONFLICT(project_id) DO UPDATE SET grade=excluded.grade', (key, grade))
-    return {'project_id': key, 'grade': grade}
 @router.get('/material-sources/managed')
 def available_sources():
     return managed_files()

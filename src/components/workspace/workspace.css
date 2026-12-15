@@ -348,6 +348,36 @@
   .mw-drawer-nav .mw-tabs { gap: 5px; }
   .mw-drawer-nav .mw-tabs button { gap: 4px; padding-inline: 6px; }
 }
+.mw-purchase { margin-top: 12px; border: 1px solid var(--mw-line); border-radius: 8px; background: color-mix(in srgb, var(--mw-inset) 55%, transparent); }
+.mw-purchase > summary { cursor: pointer; padding: 9px 12px; font-size: 13px; font-weight: 650; color: var(--mw-text); list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mw-purchase > summary::-webkit-details-marker { display: none; }
+.mw-purchase > summary::after { content: '펼치기'; font-size: 12px; font-weight: 500; color: var(--mw-muted); }
+.mw-purchase[open] > summary::after { content: '접기'; }
+.mw-purchase-body { display: grid; gap: 12px; padding: 4px 12px 14px; }
+.mw-purchase-brand { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 14px; }
+.mw-purchase-brand .mw-eyebrow { display: inline; }
+.mw-purchase-sub { display: block; font-size: 13px; font-weight: 650; }
+.mw-supplier { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--mw-line); border-radius: 8px; background: var(--mw-inset); }
+.mw-supplier.is-confirmed { border-color: var(--mw-gold); }
+.mw-supplier-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mw-supplier-head strong { font-size: 14px; }
+.mw-supplier .mw-card-data { margin: 0; }
+.mw-supplier-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mw-supplier-links .mw-btn { min-height: 32px; padding: 4px 10px; font-size: 12px; text-decoration: none; }
+.mw-candidates { display: grid; gap: 8px; }
+.mw-candidates-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.mw-candidate-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.mw-candidate-actions label { flex: 1 1 120px; }
+.mw-candidate-actions .mw-btn { min-height: 38px; }
+.mw-purchase-form { display: grid; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--mw-line); }
+.mw-purchase-form .mw-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mw-request-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.mw-request-row label { flex: 1 1 140px; }
+.mw-request-row .mw-btn { min-height: 38px; }
+.mw-grade-info { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--mw-line); }
+.mw-grade-info > div { display: grid; gap: 4px; }
+.mw-grade-info strong { font-size: 15px; }
+.mw-tag-ok { color: var(--mw-gold); border-color: var(--mw-gold-line); background: var(--mw-gold-tint); }
 @media (forced-colors: active) {
   .mw-btn[aria-pressed='true'], .mw-tabs button.is-selected, .mw-review-list button[aria-pressed='true'] { border-color: Highlight; outline: 1px solid Highlight; }
 }

@@ -86,11 +86,12 @@ export function MaterialForm({ initial, sources, onSave, onCancel, submitTitle =
     </div><Info error>{error}</Info><div className="mw-actions mw-form-actions">{onCancel && <button type="button" className="mw-btn" onClick={onCancel}>취소</button>}<button className="mw-btn mw-primary" type="submit"><Icon name="check" size={16} />{busy ? '저장 중…' : submitTitle}</button></div>
   </fieldset></form>
 }
-export function Card({ item, project, actions, source }: { item: RecordCard; project?: string; actions?: ReactNode; source?: Source }) {
+export function Card({ item, project, actions, source, footer }: { item: RecordCard; project?: string; actions?: ReactNode; source?: Source; footer?: ReactNode }) {
   const href = source ? documentHref(source.kind, source.value, item.source_page ?? 0) : safeUrl(item.source)
   return <article className="mw-card"><div className="mw-card-top"><span className="mw-eyebrow">{item.room} / {item.unit_type}</span>{isDemo(item) && <span className="mw-tag mw-tag-demo">예시</span>}</div>
     <h3>{item.item}</h3>{project && <p className="mw-card-project"><Icon name="buildings" size={14} />{project}</p>}
     <dl className="mw-card-data"><dt>브랜드</dt><dd>{shown(item.brand)}</dd><dt>상품명</dt><dd>{shown(item.product)}</dd><dt>규격</dt><dd>{shown(item.spec)}</dd><dt>옵션</dt><dd>{shown(item.option)}</dd><dt>출처</dt><dd>{href ? <a href={href} target="_blank" rel="noreferrer">{item.source || source?.title || '원문 보기'}</a> : shown(item.source)}</dd><dt>확인일</dt><dd>{shown(item.verified_date)}</dd></dl>
+    {footer}
     {actions && <div className="mw-card-actions">{actions}</div>}
   </article>
 }

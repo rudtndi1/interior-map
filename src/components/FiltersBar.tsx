@@ -29,7 +29,7 @@ export function FiltersBar({ filters:f, onChange, projects, materials }: {
     <i className="filter-divider"/>
     <Drop title="전체 지역" value={f.district} values={unique(projects.flatMap(p=>[p.region,p.district]))}
       set={v=>change('district',v)} icon="pin"/>
-    <Drop title="전체 등급" value={f.grade} values={grades} set={v=>change('grade',v)} icon="layers"/>
+    <Drop title="가격 기준 등급" value={f.grade} values={grades} set={v=>change('grade',v)} icon="layers"/>
     <Drop title="전체 공간" value={f.room} values={unique(materials.map(m=>m.room))} set={v=>change('room',v)}/>
     <Drop title="전체 품목" value={f.item} values={unique(materials.map(m=>m.item))} set={v=>change('item',v)}/>
     <button className={'more-filters '+(more||f.brand?'selected':'')} onClick={()=>setMore(v=>!v)}

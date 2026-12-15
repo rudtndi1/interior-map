@@ -1,4 +1,4 @@
-export type Grade = '저가' | '중저가' | '중가' | '프리미엄' | '미지정'
+export type Grade = '저가' | '중저가' | '중가' | '고가' | '프리미엄' | '미지정'
 export type Project = {
   id: string
   name: string
@@ -6,6 +6,8 @@ export type Project = {
   region: string
   district: string
   grade: string
+  price_per_pyeong?: number | null
+  grade_basis?: string
   date: string
   households: number | null
   builder: string
@@ -52,5 +54,5 @@ export type SyncStatus = {
   message: string
   counts: { projects: number; models: number; coords: number }
 }
-export const grades = ['저가', '중저가', '중가', '프리미엄', '미지정']
-export const gradeClass = (grade: string) => ['low', 'value', 'mid', 'premium', 'none'][Math.max(0, grades.indexOf(grade))]
+export const grades = ['저가', '중저가', '중가', '고가', '프리미엄', '미지정']
+export const gradeClass = (grade: string) => ['low', 'value', 'mid', 'high', 'premium', 'none'][Math.max(0, grades.indexOf(grade))]

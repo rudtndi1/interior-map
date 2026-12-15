@@ -63,7 +63,6 @@ class ArchiveFlow(unittest.TestCase):
         with self.assertRaises(HTTPException):
             m.approve_review(candidate['id'], self.record)
         m.update_material(record['id'], self.record.model_copy(update={'spec': '확인한 규격'}))
-        m.set_grade(self.pid, m.GradeInput(grade='중가'))
         m.add_to_basket(record['id'])
         self.assertIn(record['id'], m.basket())
         export = m.ExportInput(ids=[record['id']], project_names={self.pid: '분리 점검용 단지'})
@@ -76,7 +75,6 @@ class ArchiveFlow(unittest.TestCase):
         self.assertIn('test.pdf', snapshot['files'])
         result = backup.restore(backup.Restore(archive=snapshot, confirmed=True))
         self.assertTrue(result['ok'])
-        self.assertEqual(m.grades()[self.pid], '중가')
         self.assertEqual(m.materials(self.pid)[0]['spec'], '확인한 규격')
         snapshot['tables']['materials'][0]['unexpected'] = True
         with self.assertRaises(HTTPException):

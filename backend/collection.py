@@ -36,9 +36,20 @@ def now():
 
 @router.get('/projects')
 def projects():
+    if __package__:
+        from .grading import all_grades
+    else:
+        from grading import all_grades
     with conn() as c:
         rows = c.execute('SELECT p.payload,a.lat,a.lng FROM public_projects p LEFT JOIN address_coords a ON a.address=p.address')
-        return [dict(json.loads(r['payload']), lat=r['lat'], lng=r['lng']) for r in rows]
+        docs = [dict(json.loads(r['payload']), lat=r['lat'], lng=r['lng']) for r in rows]
+    grades = all_grades(docs)
+    for doc in docs:
+        info = grades.get(doc.get('id')) or {}
+        doc['grade'] = info.get('grade', '미지정')
+        doc['price_per_pyeong'] = info.get('price_per_pyeong')
+        doc['grade_basis'] = info.get('basis', '')
+    return docs
 
 @router.get('/sync/status')
 def status():
