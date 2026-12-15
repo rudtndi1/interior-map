@@ -5,6 +5,7 @@ import { Icon } from '../Icons'
 import { BlockHead, Empty, Info, MaterialForm, Tabs, blank, message, payload, request, safeUrl, shown, unique, useRead } from './shared'
 import type { MaterialFields, RecordCard, Source } from './shared'
 import { MaterialCard, groupMaterials } from './MaterialCard'
+import { PdfImport } from './PdfImport'
 import { Sources } from './Sources'
 
 type DetailTab = 'overview' | 'materials' | 'sources'
@@ -27,6 +28,7 @@ function Detail({ project, onClose, onChange }: { project: Project; onClose: () 
   const [added, setAdded] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [showEstimated, setShowEstimated] = useState(false)
   const q = `?project_id=${encodeURIComponent(project.id)}`
   const materials = useRead<RecordCard[]>(`materials${q}`, [])
   const sources = useRead<Source[]>(`material-sources${q}`, [])
@@ -40,7 +42,9 @@ function Detail({ project, onClose, onChange }: { project: Project; onClose: () 
   }, [])
   const units = unique([...project.models.map(model => model.type), ...materials.data.map(item => item.unit_type)])
   const roomList = unique(materials.data.filter(item => !unitType || item.unit_type === unitType).map(item => item.room))
-  const visible = materials.data.filter(item => (!unitType || item.unit_type === unitType) && (!room || item.room === room))
+  const filtered = materials.data.filter(item => (!unitType || item.unit_type === unitType) && (!room || item.room === room))
+  const visible = filtered.filter(item => showEstimated || item.status !== 'estimated')
+  const estimatedCount = filtered.filter(item => item.status === 'estimated').length
   const selected = typeof editor === 'number' ? materials.data.find(item => item.id === editor) : undefined
   const link = safeUrl(project.link)
   const amounts = project.models.map(model => model.amount).filter((value): value is number => typeof value === 'number' && value > 0)
@@ -51,6 +55,16 @@ function Detail({ project, onClose, onChange }: { project: Project; onClose: () 
   async function saveMaterial(form: MaterialFields) {
     const saved = await request<RecordCard>(selected ? `materials/${selected.id}` : `materials${q}`, payload(selected ? 'PUT' : 'POST', form))
     materials.setData(current => [saved, ...current.filter(item => item.id !== saved.id)]); setEditor(null); setNotice('자재 기록을 저장했습니다.'); onChange()
+  }
+  async function reportError(item: RecordCard) {
+    if (!window.confirm('이 자재를 삭제하고 같은 PDF를 다시 처리할 때 제외할까요?')) return
+    setError(''); setNotice('')
+    try {
+      await request(`pdf-schedule/materials/${item.id}`, { method: 'DELETE' })
+      materials.setData(current => current.filter(row => row.id !== item.id))
+      setNotice('자재를 삭제하고 재수집에서 제외했습니다.')
+      onChange()
+    } catch (err) { setError(message(err)) }
   }
   async function toggle(item: RecordCard) {
     setAdded(item.id); setError(''); setNotice('')
@@ -84,12 +98,15 @@ function Detail({ project, onClose, onChange }: { project: Project; onClose: () 
           </div>
         </details>
       </section>}
-      {tab === 'materials' && <section className="mw-panel"><BlockHead title="공간별 자재 카드" eyebrow="FINISH SCHEDULE" icon="layers" detail="주택형을 고른 뒤 공간별로 기록을 확인하세요." actions={<button className="mw-btn mw-primary" type="button" onClick={() => { setEditor('new'); setNotice('') }}>＋ 자재 입력</button>} />
+      {tab === 'materials' && <section className="mw-panel"><PdfImport projectId={project.id} projectName={project.name} onDone={() => { materials.reload(); sources.reload(); onChange() }} />
+        <BlockHead title="공간별 자재 카드" eyebrow="FINISH SCHEDULE" icon="layers" detail="주택형을 고른 뒤 공간별로 기록을 확인하세요." actions={<button className="mw-btn mw-primary" type="button" onClick={() => { setEditor('new'); setNotice('') }}>＋ 자재 입력</button>} />
         {editor !== null && <div className="mw-inset"><h3>{selected ? '자재 기록 수정' : '새 자재 기록'}</h3><p className="mw-hint">확인하지 못한 값은 비워 두면 ‘미확인’으로 표시됩니다.</p><MaterialForm key={editor} initial={selected ?? { ...blank, unit_type: unitType, room }} sources={sources.data} onSave={saveMaterial} onCancel={() => setEditor(null)} /></div>}
         <Tabs<string> value={unitType} onChange={value => { setUnitType(value); setRoom('') }} label="주택형 선택" options={[{ key: '', label: '전체 주택형' }, ...units.map(key => ({ key, label: key }))]} />
         {roomList.length > 0 && <Tabs<string> value={room} onChange={setRoom} label="공간 선택" options={[{ key: '', label: '전체 공간' }, ...roomList.map(key => ({ key, label: key }))]} />}
+        <div className="mw-estimated-toggle"><label className="mw-checkbox"><input type="checkbox" checked={showEstimated} onChange={event => setShowEstimated(event.target.checked)} />추정 포함 보기</label>{estimatedCount > 0 && <span className="mw-hint">추정 {estimatedCount}건{showEstimated ? ' 표시 중' : ' 숨김'}</span>}</div>
         {visible.length ? <div className="mc-grid">{groupMaterials(visible).map(group => <MaterialCard key={group.key} group={group}
           onEdit={item => { setEditor(item.id); setNotice(''); dialog.current?.querySelector('.mw-drawer-content')?.scrollTo({ top: 0 }) }}
+          onErrorReport={item => void reportError(item)}
           actions={<button type="button" className="mw-btn" aria-pressed={basket.data.includes(group.primary.id)} onClick={() => void toggle(group.primary)} disabled={added !== null || basket.busy}><Icon name="bookmark" size={15} />{basket.data.includes(group.primary.id) ? '담기 해제' : '자재 담기'}</button>} />)}</div>
           : <Empty title={materials.busy ? '자재 기록을 불러오는 중입니다' : '이 조건에 해당하는 자재 기록이 없습니다'} detail="직접 입력하거나 첨부 자료에서 확인한 후보를 승인하면 카드로 볼 수 있습니다." />}
       </section>}

@@ -49,8 +49,13 @@ def restore(value: Restore):
     if data.get('format') != FORMAT or not isinstance(data.get('tables'), dict):
         raise HTTPException(422, '스펙 아틀라스에서 저장한 백업인지 확인하세요.')
     tables, files = data['tables'], data.get('files', {})
-    if set(tables) != set(TABLES) or not isinstance(files, dict):
+    expected = set(TABLES)
+    # 이전 버전 백업에는 PDF 가져오기 표가 없다. 빈 표로 복원한다.
+    optional = {'material_pdf_rows', 'material_pdf_exclusions'}
+    if set(tables) not in (expected, expected - optional) or not isinstance(files, dict):
         raise HTTPException(422, '백업에 필요한 기록이 누락되었습니다.')
+    for name in optional:
+        tables.setdefault(name, [])
     if any(not isinstance(rows, list) for rows in tables.values()) or sum(map(len, tables.values())) > 100000:
         raise HTTPException(422, '백업 기록의 형식이나 개수가 올바르지 않습니다.')
     staged, created = {}, []

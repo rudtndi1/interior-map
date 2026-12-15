@@ -114,5 +114,6 @@ def clean_project(row, models):
                 region=row.get('SUBSCRPT_AREA_CODE_NM') or '', district=district,
                 grade='미지정', date=row.get('RCRIT_PBLANC_DE') or '', households=number(row.get('TOT_SUPLY_HSHLDCO')),
                 builder=row.get('CNSTRCT_ENTRPS_NM') or '미확인', start=row.get('RCEPT_BGNDE') or '',
-                end=row.get('RCEPT_ENDDE') or '', link=row.get('PBLANC_URL') or '', sample=False,
+                end=row.get('RCEPT_ENDDE') or '', link=row.get('PBLANC_URL') or '',
+                homepage=row.get('HMPG_ADRES') or '', sample=False,
                 models=models.get(project_id(row), []))

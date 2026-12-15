@@ -2,7 +2,7 @@ import os
 import sqlite3
 from fastapi import FastAPI
 from pydantic import BaseModel
-DB_PATH = "/workspace/data/app.db"
+DB_PATH = os.environ.get("IMAP_DB_PATH", "/workspace/data/app.db")
 def get_db():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
@@ -28,6 +28,7 @@ if __package__:
     from .ai_draft import router as ai_router
     from .purchase import router as purchase_router, init_purchase
     from .card_images import router as cards_router, init_card_images
+    from .pdf_schedule import router as pdf_schedule_router
 else:
     from collection import router as collection_router, start_scheduler
     from materials import router as materials_router, init_materials
@@ -35,12 +36,14 @@ else:
     from ai_draft import router as ai_router
     from purchase import router as purchase_router, init_purchase
     from card_images import router as cards_router, init_card_images
+    from pdf_schedule import router as pdf_schedule_router
 app.include_router(collection_router)
 app.include_router(materials_router)
 app.include_router(backup_router)
 app.include_router(ai_router)
 app.include_router(purchase_router)
 app.include_router(cards_router)
+app.include_router(pdf_schedule_router)
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=2048)
 @app.on_event('startup')

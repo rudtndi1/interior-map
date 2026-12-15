@@ -1,6 +1,47 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { api } from '../lib/api'
 import { Icon } from './Icons'
 import { gradeClass, type Project, type Material } from '../types'
+
+const photoCache = new Map<string, string>()
+const uploadPath = (path: string) => path ? `${import.meta.env.BASE_URL}uploads/${path}` : ''
+
+function ProjectPhoto({ project, index }: { project: Project; index: number }) {
+  const [path, setPath] = useState(project.image || photoCache.get(project.id) || '')
+  const [failed, setFailed] = useState(false)
+  const holder = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (project.image) { photoCache.set(project.id, project.image); setPath(project.image) }
+  }, [project.image, project.id])
+  useEffect(() => {
+    if (path || failed || project.sample) return
+    const element = holder.current
+    if (!element) return
+    let active = true
+    let timer = 0
+    let tries = 0
+    const load = () => {
+      api(`project-image/${encodeURIComponent(project.id)}`).then(res => res.ok ? res.json() : null).then(data => {
+        if (!active) return
+        if (data?.path) { photoCache.set(project.id, data.path); setPath(data.path) }
+        else if (data?.status === 'pending' && tries < 3) { tries += 1; timer = window.setTimeout(load, 2500) }
+      }).catch(() => {})
+    }
+    if (!('IntersectionObserver' in window)) { load(); return () => { active = false; window.clearTimeout(timer) } }
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return
+      observer.disconnect(); load()
+    }, { root: element.closest('.results-scroll'), rootMargin: '160px' })
+    observer.observe(element)
+    return () => { active = false; observer.disconnect(); window.clearTimeout(timer) }
+  }, [path, failed, project.id, project.sample])
+  const src = failed ? '' : uploadPath(path)
+  return <span className="building-art-wrap" ref={holder}>
+    {src
+      ? <img className="building-art project-photo" src={src} alt="" loading="lazy" onError={() => { photoCache.delete(project.id); setFailed(true) }} />
+      : <img className="building-art" src={`${import.meta.env.BASE_URL}design/residence-${index % 3}.svg`} alt="" />}
+  </span>
+}
 export function ProjectList({projects,materials,onSelect,onReset}: {
   projects:Project[]; materials:Material[]; onSelect:(p:Project)=>void; onReset:()=>void
 }) {
@@ -24,7 +65,7 @@ export function ProjectList({projects,materials,onSelect,onReset}: {
         </span>
         <span className="project-name">{p.name}</span>
         <span className="project-address"><Icon name="pin" size={12}/>{p.address||'주소 미확인'}</span>
-        <img className="building-art" src={import.meta.env.BASE_URL+`design/residence-${i%3}.svg`} alt=""/>
+        <ProjectPhoto project={p} index={i} />
         <span className="card-facts"><span>세대수 <b>{p.households?.toLocaleString()??'미확인'}</b></span>
           <i/><span>주택형 <b>{p.models.length}</b></span><i/>
           <span>자재 <b>{materialCounts.get(p.id) || 0}</b></span>

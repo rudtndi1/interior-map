@@ -3,3 +3,5 @@ uvicorn
 pypdf
 pypdfium2
 pillow
+pdfplumber
+python-multipart

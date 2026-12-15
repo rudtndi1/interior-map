@@ -17,10 +17,11 @@ if __package__:
     from .material_io import extract_candidates, managed_file, managed_files, pdf_pages, source_url, xlsx
 else:
     from material_io import extract_candidates, managed_file, managed_files, pdf_pages, source_url, xlsx
-DB_PATH = '/workspace/data/app.db'
+DB_PATH = os.environ.get('IMAP_DB_PATH', '/workspace/data/app.db')
 router = APIRouter(prefix='/api', tags=['materials'])
 MATERIAL_KEYS = ('unit_type', 'room', 'item', 'brand', 'product', 'spec', 'option', 'source', 'verified_date')
-TABLES = ('material_grades', 'material_sources', 'materials', 'material_reviews', 'material_basket', 'material_draft')
+TABLES = ('material_grades', 'material_sources', 'materials', 'material_pdf_rows', 'material_pdf_exclusions',
+          'material_reviews', 'material_basket', 'material_draft')
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS material_grades (project_id TEXT PRIMARY KEY, grade TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS material_sources (
@@ -35,6 +36,18 @@ CREATE TABLE IF NOT EXISTS materials (
     example INTEGER NOT NULL DEFAULT 0,
     source_id INTEGER REFERENCES material_sources(id) ON DELETE RESTRICT, source_page INTEGER,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS material_pdf_rows (
+    material_id INTEGER PRIMARY KEY REFERENCES materials(id) ON DELETE CASCADE,
+    row_key TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '',
+    image_status TEXT NOT NULL DEFAULT '', manual INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS material_pdf_exclusions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER NOT NULL REFERENCES material_sources(id) ON DELETE CASCADE,
+    row_key TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(source_id, row_key)
 );
 CREATE TABLE IF NOT EXISTS material_reviews (
     id INTEGER PRIMARY KEY AUTOINCREMENT, source_id INTEGER NOT NULL REFERENCES material_sources(id) ON DELETE CASCADE,
@@ -52,6 +65,8 @@ CREATE TABLE IF NOT EXISTS material_draft (
 CREATE INDEX IF NOT EXISTS material_project_lookup ON materials(project_id);
 CREATE INDEX IF NOT EXISTS material_source_lookup ON material_sources(project_id);
 CREATE INDEX IF NOT EXISTS material_review_lookup ON material_reviews(source_id, status);
+CREATE INDEX IF NOT EXISTS material_pdf_row_lookup ON material_pdf_rows(row_key);
+CREATE INDEX IF NOT EXISTS material_pdf_exclusion_lookup ON material_pdf_exclusions(source_id, row_key);
 '''
 EXAMPLES = (
     (-1, 'demo-id-1', '84A', '거실', '바닥재', '', '우드톤 강마루', '폭 165 mm', '기본 마감'),
@@ -166,8 +181,10 @@ def insert_material(conn, project_id, data, source_id=None, source_page=None):
 @router.get('/materials')
 def materials(project_id: str | None = None):
     condition, params = (' WHERE m.project_id = ?', (project_key(project_id),)) if project_id is not None else ('', ())
-    query = ('SELECT m.*, s.kind AS source_kind, s.value AS source_value FROM materials m '
-             'LEFT JOIN material_sources s ON s.id = m.source_id' + condition +
+    query = ('SELECT m.*, s.kind AS source_kind, s.value AS source_value, '
+             'p.note, p.image, p.status, p.source_url, p.image_status, p.manual, p.row_key '
+             'FROM materials m LEFT JOIN material_sources s ON s.id = m.source_id '
+             'LEFT JOIN material_pdf_rows p ON p.material_id = m.id' + condition +
              ' ORDER BY m.example, m.updated_at DESC, ABS(m.id)')
     with db() as conn:
         return [dict(r) for r in conn.execute(query, params)]
@@ -193,6 +210,8 @@ def update_material(material_id: int, value: MaterialInput):
         conn.execute('''UPDATE materials SET unit_type=?, room=?, item=?, brand=?, product=?, spec=?, option=?,
                         source=?, verified_date=?, source_id=?, source_page=?, updated_at=CURRENT_TIMESTAMP WHERE id=?''',
                      (*(data[key] for key in MATERIAL_KEYS), value.source_id, source_page, material_id))
+        # PDF에서 가져온 행을 직접 고치면 재수집 때 덮어쓰지 않는다.
+        conn.execute('UPDATE material_pdf_rows SET manual=1 WHERE material_id=?', (material_id,))
         return material_by_id(conn, material_id)
 @router.get('/material-sources/managed')
 def available_sources():

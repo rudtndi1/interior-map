@@ -14,6 +14,8 @@ export type Project = {
   start: string
   end: string
   link: string
+  homepage?: string
+  image?: string
   lat: number | null
   lng: number | null
   sample: boolean

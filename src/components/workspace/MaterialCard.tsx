@@ -14,6 +14,7 @@ export type CardGroup = {
   key: string; projectId: string; item: string; items: RecordCard[]; primary: RecordCard;
   rooms: string[]; variants: CardVariant[]; brand: string; product: string; spec: string;
   raw: string; summary: string; long: boolean;
+  note: string; status: string; image: string; imageStatus: string; sourceUrl: string;
   sourceLinks: { key: string; label: string; href: string }[];
 }
 type Candidate = { name: string; path: string; width: number; height: number }
@@ -79,21 +80,28 @@ export function groupMaterials(rows: RecordCard[]): CardGroup[] {
     const spec = unique(items.map(item => confirmed(item.spec))).join(' / ')
     const raw = rawTextOf(primary) || items.map(rawTextOf).find(Boolean) || ''
     const summary = raw ? summarize(raw) : { summary: '', long: false }
+    const note = items.map(item => (item.note || '').trim()).find(Boolean) || ''
+    const status = items.map(item => item.status || '').find(Boolean) || ''
+    const image = items.map(item => item.image || '').find(Boolean) || ''
+    const imageStatus = items.map(item => item.image_status || '').find(Boolean) || ''
+    const sourceUrl = items.map(item => item.source_url || '').find(Boolean) || ''
     const linkMap = new Map<string, { key: string; label: string; href: string }>()
     for (const item of items) {
       const page = item.source_page ?? 0
       const kind = item.source_kind
       const value = item.source_value
       const href = kind && value ? documentHref(kind, value, page) : safeUrl(item.source || '')
-      const pageLabel = page ? `공고문 ${page}쪽` : ''
+      const pageLabel = page ? `문서 ${page}쪽` : ''
       const label = pageLabel || confirmed(item.source) || ''
       if (!label) continue
       const linkKey = href || label
       if (!linkMap.has(linkKey)) linkMap.set(linkKey, { key: linkKey, label, href })
     }
+    if (sourceUrl && safeUrl(sourceUrl)) linkMap.set(sourceUrl, { key: sourceUrl, label: '원문 URL', href: sourceUrl })
     return {
       key, projectId: items[0].project_id, item: items[0].item, items, primary, rooms, variants,
-      brand, product, spec, raw, summary: summary.summary, long: summary.long, sourceLinks: [...linkMap.values()],
+      brand, product, spec, raw, summary: summary.summary, long: summary.long,
+      note, status, image, imageStatus, sourceUrl, sourceLinks: [...linkMap.values()],
     }
   })
 }
@@ -112,8 +120,8 @@ export function useCardImage(materialId: number) {
   return { url: path ? uploadUrl(path) : '', reload: () => setVersion(value => value + 1) }
 }
 
-export function ImageLightbox({ materialId, title, savedUrl, onClose, onSaved }: {
-  materialId: number; title: string; savedUrl: string; onClose: () => void; onSaved: () => void
+export function ImageLightbox({ materialId, title, savedUrl, onClose, onSaved, simple = false }: {
+  materialId: number; title: string; savedUrl: string; onClose: () => void; onSaved: () => void; simple?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [info, setInfo] = useState<{ page: number | null; candidates: Candidate[]; message: string } | null>(null)
@@ -128,6 +136,7 @@ export function ImageLightbox({ materialId, title, savedUrl, onClose, onSaved }:
     return () => { if (element?.open) element.close() }
   }, [])
   useEffect(() => {
+    if (simple) { setInfo({ page: null, candidates: [], message: '' }); return }
     let active = true
     api(`material-cards/${materialId}/candidates`).then(res => res.json()).then(data => {
       if (!active) return
@@ -135,7 +144,7 @@ export function ImageLightbox({ materialId, title, savedUrl, onClose, onSaved }:
       if (data.candidates?.[0]) setPick(data.candidates[0].name)
     }).catch(() => { if (active) setInfo({ page: null, candidates: [], message: '이미지 후보를 불러오지 못했습니다.' }) })
     return () => { active = false }
-  }, [materialId])
+  }, [materialId, simple])
   const picked = info?.candidates.find(candidate => candidate.name === pick)
   const big = picked ? uploadUrl(picked.path) : saved
   async function save() {
@@ -164,7 +173,7 @@ export function ImageLightbox({ materialId, title, savedUrl, onClose, onSaved }:
       <div>
         <span className="mw-eyebrow">카드 이미지</span>
         <h3>{title}</h3>
-        {info?.page ? <p className="mw-hint">공고문 {info.page}쪽에서 추출한 이미지 후보입니다. 마음에 드는 이미지를 골라 카드에 저장하세요.</p> : null}
+        {simple ? <p className="mw-hint">PDF에서 추출한 이미지입니다.</p> : info?.page ? <p className="mw-hint">공고문 {info.page}쪽에서 추출한 이미지 후보입니다. 마음에 드는 이미지를 골라 카드에 저장하세요.</p> : null}
       </div>
       <button type="button" className="mw-btn mw-square" aria-label="이미지 닫기" onClick={onClose}><Icon name="close" size={18} /></button>
     </header>
@@ -189,30 +198,35 @@ export function ImageLightbox({ materialId, title, savedUrl, onClose, onSaved }:
             </button>
             {saved && <button type="button" className="mw-btn" disabled={busy !== ''} onClick={() => void clear()}>{busy === 'clear' ? '해제 중…' : '카드 이미지 해제'}</button>}
           </div>
-        </> : <p className="mw-hint">{info.message || '이 자재에는 이미지 후보가 없습니다.'}</p>}
+        </> : (!simple && <p className="mw-hint">{info.message || '이 자재에는 이미지 후보가 없습니다.'}</p>)}
       </>}
     </div>
   </dialog>
 }
 
-export function MaterialCard({ group, projectName, onEdit, actions }: {
-  group: CardGroup; projectName?: string; onEdit?: (item: RecordCard) => void; actions?: ReactNode
+const statusLabel: Record<string, string> = { normal: '정상', spec: '사양만', estimated: '추정' }
+
+export function MaterialCard({ group, projectName, onEdit, onErrorReport, actions }: {
+  group: CardGroup; projectName?: string; onEdit?: (item: RecordCard) => void;
+  onErrorReport?: (item: RecordCard) => void; actions?: ReactNode
 }) {
   const [zoom, setZoom] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const image = useCardImage(group.primary.id)
+  const imageUrl = image.url || (group.image ? uploadUrl(group.image) : '')
   const hasInfo = Boolean(group.brand || group.product || group.spec)
   return <article className="mc-card">
     <button type="button" className="mc-media" onClick={() => setZoom(true)} aria-label={`${group.item} 이미지 크게 보기`}>
-      {image.url
-        ? <img src={image.url} alt={`${group.item} 카드 이미지`} loading="lazy" />
+      {imageUrl
+        ? <img src={imageUrl} alt={`${group.item} 카드 이미지`} loading="lazy" />
         : <span className="mc-placeholder"><Icon name={itemIcon(group.item)} size={36} /></span>}
-      <span className="mc-media-hint"><Icon name="search" size={12} />이미지</span>
+      <span className="mc-media-hint"><Icon name="search" size={12} />{group.imageStatus === 'candidate' ? '이미지 후보' : '이미지'}</span>
     </button>
     <div className="mc-body">
       <div className="mc-title-row">
         <h3>{group.item}</h3>
         {group.rooms.map(room => <span key={room} className="mc-room">{room}</span>)}
+        {group.status && <span className={'mc-status is-' + group.status}>{statusLabel[group.status] || group.status}</span>}
         {!hasInfo && <span className="mc-badge">정보 부족</span>}
       </div>
       {group.summary && <div className="mc-summary">
@@ -223,6 +237,7 @@ export function MaterialCard({ group, projectName, onEdit, actions }: {
         {group.brand && <><dt>브랜드</dt><dd>{group.brand}</dd></>}
         {group.product && <><dt>모델명</dt><dd>{group.product}</dd></>}
         {group.spec && <><dt>규격</dt><dd>{group.spec}</dd></>}
+        {group.note && <><dt>비고</dt><dd>{group.note}</dd></>}
       </dl>}
       {group.variants.length > 1 && <div className="mc-variants">
         <span className="mc-variants-title">타입별 차이</span>
@@ -246,10 +261,14 @@ export function MaterialCard({ group, projectName, onEdit, actions }: {
             </button>)}
           </div>}
           {actions && <div className="mc-more-actions">{actions}</div>}
+          {onErrorReport && group.status && <div className="mc-more-actions">
+            <button type="button" className="mw-btn mw-danger" onClick={() => onErrorReport(group.primary)}>
+              <Icon name="info" size={14} />오류 신고 · 삭제</button>
+          </div>}
           <PurchaseInfo item={group.primary} />
         </div>
       </details>
     </div>
-    {zoom && <ImageLightbox materialId={group.primary.id} title={group.item} savedUrl={image.url} onClose={() => setZoom(false)} onSaved={image.reload} />}
+    {zoom && <ImageLightbox materialId={group.primary.id} title={group.item} savedUrl={imageUrl} onClose={() => setZoom(false)} onSaved={image.reload} simple={Boolean(group.status)} />}
   </article>
 }

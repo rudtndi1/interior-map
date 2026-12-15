@@ -120,3 +120,12 @@
 /* 자재 리스트가 있는 단지 표시 */
 .material-badge{display:inline-flex;align-items:center;gap:4px;border-radius:3px;padding:0 6px;line-height:18px;
   background:#22322b;border:1px solid #4f7562;color:#b9d8c4;font-size:10px;font-weight:600;white-space:nowrap}
+
+/* 단지 목록 실제 이미지 */
+.building-art-wrap{position:absolute;right:-3px;top:7px;width:34%;height:103px;overflow:hidden;pointer-events:none;z-index:0}
+.building-art-wrap .building-art{position:static;display:block;width:100%;height:100%;object-fit:cover;opacity:.86}
+.building-art-wrap .project-photo{opacity:.9;filter:saturate(.92) contrast(1.03)}
+.building-art-wrap::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#1c252e 0%,#1c252e00 38%,#1c252e00 72%,#1c252e66 100%);pointer-events:none}
+@media(min-width:1600px){.building-art-wrap{height:124px}}
+@media(max-width:940px){.building-art-wrap{width:31%}}
+@media(max-width:500px){.building-art-wrap{width:35%}}
