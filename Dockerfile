@@ -23,6 +23,7 @@ RUN pip install -r requirements.txt
 COPY backend ./backend
 COPY --from=web /web/dist ./dist
 COPY data/app.db /app/seed/app.db
+COPY data/homepages.json /app/homepages.json
 COPY onpod-start.sh /app/onpod-start.sh
 RUN chmod 755 /app/onpod-start.sh
 

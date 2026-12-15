@@ -28,6 +28,10 @@ def state(k, v):
 
 def secrets():
     values = {}
+    import os
+    for name in ('DATA_GO_KR_KEY', 'KAKAO_REST_KEY', 'KAKAO_JS_KEY', 'AI_API_KEY', 'AI_API_ENDPOINT', 'AI_MODEL'):
+        if os.environ.get(name):
+            values[name] = os.environ[name]
     try:
         for line in (ROOT / '.env').read_text().splitlines():
             if '=' in line and not line.lstrip().startswith('#'):

@@ -306,17 +306,30 @@ def resolve_project_image(project_id, homepage):
 
 def backfill_homepages():
     try:
+        homes = {}
+        for path in (ROOT / 'data' / 'homepages.json', ROOT / 'homepages.json'):
+            try:
+                homes.update(json.loads(path.read_text(encoding='utf-8')))
+            except (OSError, ValueError):
+                pass
+        try:
+            rows = collect_pages('getAPTLttotPblancDetail', secrets().get('DATA_GO_KR_KEY'))
+            for row in rows:
+                homes[project_id(row)] = (row.get('HMPG_ADRES') or '').strip()
+        except Exception:
+            pass
+        if not homes:
+            return
         with conn() as c:
             docs = c.execute('SELECT id,payload FROM public_projects').fetchall()
-        missing = [row for row in docs if 'homepage' not in json.loads(row['payload'])]
-        if not missing:
-            return
-        rows = collect_pages('getAPTLttotPblancDetail', secrets().get('DATA_GO_KR_KEY'))
-        homes = {project_id(row): (row.get('HMPG_ADRES') or '').strip() for row in rows}
-        with conn() as c:
-            for row in missing:
+            for row in docs:
                 payload = json.loads(row['payload'])
-                payload['homepage'] = homes.get(row['id'], '')
+                if payload.get('homepage'):
+                    continue
+                value = homes.get(row['id'])
+                if value is None:
+                    continue
+                payload['homepage'] = value
                 c.execute('UPDATE public_projects SET payload=? WHERE id=?',
                           (json.dumps(payload, ensure_ascii=False), row['id']))
     except Exception:
