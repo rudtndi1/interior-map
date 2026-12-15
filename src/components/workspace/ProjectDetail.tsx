@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { Project } from '../../types'
 import { gradeClass } from '../../types'
 import { Icon } from '../Icons'
-import { BlockHead, Card, Empty, Info, MaterialForm, Tabs, blank, message, payload, request, safeUrl, shown, unique, useRead } from './shared'
+import { BlockHead, Empty, Info, MaterialForm, Tabs, blank, message, payload, request, safeUrl, shown, unique, useRead } from './shared'
 import type { MaterialFields, RecordCard, Source } from './shared'
-import { PurchaseInfo } from './Purchase'
+import { MaterialCard, groupMaterials } from './MaterialCard'
 import { Sources } from './Sources'
 
 type DetailTab = 'overview' | 'materials' | 'sources'
@@ -77,10 +77,10 @@ function Detail({ project, onClose, onChange }: { project: Project; onClose: () 
         {editor !== null && <div className="mw-inset"><h3>{selected ? '자재 기록 수정' : '새 자재 기록'}</h3><p className="mw-hint">확인하지 못한 값은 비워 두면 ‘미확인’으로 표시됩니다.</p><MaterialForm key={editor} initial={selected ?? { ...blank, unit_type: unitType, room }} sources={sources.data} onSave={saveMaterial} onCancel={() => setEditor(null)} /></div>}
         <Tabs<string> value={unitType} onChange={value => { setUnitType(value); setRoom('') }} label="주택형 선택" options={[{ key: '', label: '전체 주택형' }, ...units.map(key => ({ key, label: key }))]} />
         {roomList.length > 0 && <Tabs<string> value={room} onChange={setRoom} label="공간 선택" options={[{ key: '', label: '전체 공간' }, ...roomList.map(key => ({ key, label: key }))]} />}
-        {visible.length ? <div className="mw-card-grid">{visible.map(item => <Card key={item.id} item={item} source={sources.data.find(source => source.id === item.source_id)} footer={<PurchaseInfo item={item} />} actions={<>
-          {!item.example && <button type="button" className="mw-btn" onClick={() => { setEditor(item.id); setNotice(''); dialog.current?.querySelector('.mw-drawer-content')?.scrollTo({ top: 0 }) }}>수정</button>}
-          <button type="button" className="mw-btn" aria-pressed={basket.data.includes(item.id)} onClick={() => void toggle(item)} disabled={added !== null || basket.busy}><Icon name="bookmark" size={15} />{basket.data.includes(item.id) ? '담기 해제' : '자재 담기'}</button>
-        </>} />)}</div> : <Empty title={materials.busy ? '자재 기록을 불러오는 중입니다' : '이 조건에 해당하는 자재 기록이 없습니다'} detail="직접 입력하거나 첨부 자료에서 확인한 후보를 승인하면 카드로 볼 수 있습니다." />}
+        {visible.length ? <div className="mc-grid">{groupMaterials(visible).map(group => <MaterialCard key={group.key} group={group}
+          onEdit={item => { setEditor(item.id); setNotice(''); dialog.current?.querySelector('.mw-drawer-content')?.scrollTo({ top: 0 }) }}
+          actions={<button type="button" className="mw-btn" aria-pressed={basket.data.includes(group.primary.id)} onClick={() => void toggle(group.primary)} disabled={added !== null || basket.busy}><Icon name="bookmark" size={15} />{basket.data.includes(group.primary.id) ? '담기 해제' : '자재 담기'}</button>} />)}</div>
+          : <Empty title={materials.busy ? '자재 기록을 불러오는 중입니다' : '이 조건에 해당하는 자재 기록이 없습니다'} detail="직접 입력하거나 첨부 자료에서 확인한 후보를 승인하면 카드로 볼 수 있습니다." />}
       </section>}
       {tab === 'sources' && <Sources projectId={project.id} items={sources.data} onChange={() => { sources.reload(); onChange() }} />}
     </div>

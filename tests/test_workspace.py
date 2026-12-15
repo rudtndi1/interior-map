@@ -58,7 +58,7 @@ class ArchiveFlow(unittest.TestCase):
         self.assertEqual(len(records), 1)
         record = records[0]
         self.assertEqual(record['source_page'], 1)
-        self.assertIn('바닥재', record['product'])
+        self.assertIn('바닥재', record['option'])
         m.update_material(record['id'], self.record.model_copy(update={'spec': '확인한 규격'}))
         m.add_to_basket(record['id'])
         self.assertIn(record['id'], m.basket())

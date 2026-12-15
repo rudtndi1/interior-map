@@ -27,23 +27,27 @@ if __package__:
     from .backup import router as backup_router
     from .ai_draft import router as ai_router
     from .purchase import router as purchase_router, init_purchase
+    from .card_images import router as cards_router, init_card_images
 else:
     from collection import router as collection_router, start_scheduler
     from materials import router as materials_router, init_materials
     from backup import router as backup_router
     from ai_draft import router as ai_router
     from purchase import router as purchase_router, init_purchase
+    from card_images import router as cards_router, init_card_images
 app.include_router(collection_router)
 app.include_router(materials_router)
 app.include_router(backup_router)
 app.include_router(ai_router)
 app.include_router(purchase_router)
+app.include_router(cards_router)
 from fastapi.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=2048)
 @app.on_event('startup')
 def launch_services():
     init_materials()
     init_purchase()
+    init_card_images()
     start_scheduler()
 
 # 프런트엔드 빌드 결과(dist)와 등록 자료(uploads)를 같은 서버에서 내보낸다.

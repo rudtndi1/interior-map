@@ -1,3 +1,5 @@
 fastapi
 uvicorn
 pypdf
+pypdfium2
+pillow

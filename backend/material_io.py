@@ -32,7 +32,7 @@ def managed_files():
         if len(items) >= 500:
             break
         name = path.relative_to(UPLOADS).as_posix()
-        if path.suffix.lower() not in EXTENSIONS or any(part.startswith('.') for part in Path(name).parts):
+        if name.startswith('cards/') or path.suffix.lower() not in EXTENSIONS or any(part.startswith('.') for part in Path(name).parts):
             continue
         try:
             file = managed_file(name)

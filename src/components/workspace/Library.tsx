@@ -2,9 +2,10 @@ import { useState } from 'react'
 import type { Project } from '../../types'
 import { grades } from '../../types'
 import { Icon } from '../Icons'
-import { BlockHead, Card, Empty, Info, labelProject, isDemo, message, normalized, request, unique, useRead } from './shared'
+import { BlockHead, Empty, Info, labelProject, isDemo, message, normalized, request, unique, useRead } from './shared'
 import type { RecordCard } from './shared'
-import { PurchaseInfo, PurchaseRequests } from './Purchase'
+import { MaterialCard, groupMaterials } from './MaterialCard'
+import { PurchaseRequests } from './Purchase'
 export function useBasket() {
   const data = useRead<number[]>('material-basket', [])
   const [busy, setBusy] = useState<number | null>(null)
@@ -58,9 +59,9 @@ export function Library({ rows, projects, basket, open, loading, actual }: { row
     {!loading && <div className="mw-library-stats" role="status"><span className="mw-tag">정식 {result.length - matchedExamples}건</span>{includeExamples && exampleCount > 0 && <span className="mw-tag mw-tag-demo">예시 {matchedExamples}건</span>}</div>}
     {!loading && !realCount && matchedExamples > 0 && <p className="mw-notice"><Icon name="info" size={17} /><span>아직 정식 자재 기록이 없습니다. 아래의 예시는 화면 사용법을 보여주는 자료이며 실제 마감재 사양이 아닙니다.</span></p>}
     <Info error>{basket.error}</Info><Info>{basket.notice}</Info>
-    {result.length ? <div className="mw-card-grid">{result.map(row => {
-      const project = lookup.get(row.project_id)
-      return <Card key={row.id} item={row} project={labelProject(projects, row.project_id)} footer={<PurchaseInfo item={row} />} actions={<>{project && <button className="mw-btn" type="button" onClick={() => open(project)}>단지 상세 <Icon name="arrow" size={14} /></button>}<BasketButton item={row} basket={basket} /></>} />
+    {result.length ? <div className="mc-grid">{groupMaterials(result).map(group => {
+      const project = lookup.get(group.projectId)
+      return <MaterialCard key={group.key} group={group} projectName={labelProject(projects, group.projectId)} actions={<>{project && <button className="mw-btn" type="button" onClick={() => open(project)}>단지 상세 <Icon name="arrow" size={14} /></button>}<BasketButton item={group.primary} basket={basket} /></>} />
     })}</div> : <Empty title={emptyTitle} detail={emptyDetail} />}
   </section><PurchaseRequests projects={projects} /></div>
 }

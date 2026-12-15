@@ -84,6 +84,10 @@ def init_materials():
         conn.executemany('''INSERT OR IGNORE INTO materials
             (id, project_id, unit_type, room, item, brand, product, spec, option, source, example)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '화면 사용법 안내용 예시 · 원문 없음', 1)''', EXAMPLES)
+        # 한 번만: 자동 등록된 자재의 원문 문장을 상품명에서 옵션(원문)으로 옮긴다.
+        if conn.execute('PRAGMA user_version').fetchone()[0] < 1:
+            conn.execute("UPDATE materials SET option=product, product='' WHERE example=0 AND source_id IS NOT NULL AND brand='' AND spec='' AND option='' AND product!=''")
+            conn.execute('PRAGMA user_version = 1')
         # 추출 후보는 수동 승인을 기다리지 않고 바로 자재 카드로 등록한다.
         rows = conn.execute(REVIEW_SELECT + " WHERE r.status='pending' ORDER BY r.id").fetchall()
         for row in rows:
@@ -161,9 +165,12 @@ def insert_material(conn, project_id, data, source_id=None, source_page=None):
     return material_by_id(conn, result.lastrowid)
 @router.get('/materials')
 def materials(project_id: str | None = None):
-    condition, params = (' WHERE project_id = ?', (project_key(project_id),)) if project_id is not None else ('', ())
+    condition, params = (' WHERE m.project_id = ?', (project_key(project_id),)) if project_id is not None else ('', ())
+    query = ('SELECT m.*, s.kind AS source_kind, s.value AS source_value FROM materials m '
+             'LEFT JOIN material_sources s ON s.id = m.source_id' + condition +
+             ' ORDER BY m.example, m.updated_at DESC, ABS(m.id)')
     with db() as conn:
-        return [dict(r) for r in conn.execute('SELECT * FROM materials' + condition + ' ORDER BY example, updated_at DESC, ABS(id)', params)]
+        return [dict(r) for r in conn.execute(query, params)]
 @router.post('/materials', status_code=201)
 def create_material(value: MaterialInput, project_id: str = Query(..., min_length=1, max_length=150)):
     key, data = project_key(project_id), cleaned(value)
@@ -282,7 +289,7 @@ def extract_source(source_id: int):
 def auto_approve_review(conn, row):
     data = {
         'unit_type': '공통', 'room': row['room_guess'] or '공통', 'item': row['item_guess'] or '자재',
-        'brand': '', 'product': row['raw_line'][:200], 'spec': '', 'option': '',
+        'brand': '', 'product': '', 'spec': '', 'option': row['raw_line'][:500],
         'source': row['source_title'] + (f" · {row['page']}쪽" if row['page'] else ''), 'verified_date': '',
     }
     material = insert_material(conn, row['project_id'], data, row['source_id'], row['page'] or None)

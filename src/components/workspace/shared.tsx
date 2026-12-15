@@ -9,7 +9,7 @@ export type MaterialFields = {
   unit_type: string; room: string; item: string; brand: string; product: string; spec: string;
   option: string; source: string; verified_date: string; source_id: number | null;
 }
-export type RecordCard = MaterialFields & { id: number; project_id: string; example: number; source_page?: number | null }
+export type RecordCard = MaterialFields & { id: number; project_id: string; example: number; source_page?: number | null; source_kind?: 'managed' | 'url' | 'text' | null; source_value?: string | null }
 export type Source = { id: number; project_id: string; title: string; kind: 'managed' | 'url' | 'text'; value: string; created_at: string; pending_count?: number }
 export type Managed = { path: string; format: string; size: number }
 export type Review = { id: number; project_id: string; source_id: number; page: number; raw_line: string; excerpt: string; room_guess: string; item_guess: string; source_title: string; source_kind: Source['kind']; source_value: string }
