@@ -43,6 +43,10 @@ function Detail({ project, onClose, onChange }: { project: Project; onClose: () 
   const visible = materials.data.filter(item => (!unitType || item.unit_type === unitType) && (!room || item.room === room))
   const selected = typeof editor === 'number' ? materials.data.find(item => item.id === editor) : undefined
   const link = safeUrl(project.link)
+  const amounts = project.models.map(model => model.amount).filter((value): value is number => typeof value === 'number' && value > 0)
+  const low = amounts.length ? Math.min(...amounts) : null
+  const high = amounts.length ? Math.max(...amounts) : null
+  const priceSummary = low == null || high == null ? '미확인' : low === high ? money(low) : `${money(low)} ~ ${money(high)}`
   function changeTab(value: DetailTab) { setTab(value); setError(''); setNotice(''); setEditor(null) }
   async function saveMaterial(form: MaterialFields) {
     const saved = await request<RecordCard>(selected ? `materials/${selected.id}` : `materials${q}`, payload(selected ? 'PUT' : 'POST', form))
@@ -55,24 +59,31 @@ function Detail({ project, onClose, onChange }: { project: Project; onClose: () 
     catch (err) { setError(message(err)) } finally { setAdded(null) }
   }
   return <dialog ref={dialog} className="mw-dialog" aria-labelledby="mw-project-title" onCancel={e => { e.preventDefault(); onClose() }}>
-    <header className="mw-drawer-head"><div><span className="mw-eyebrow">PROJECT / DETAIL</span><div className="mw-title-row"><h2 id="mw-project-title">{project.name}</h2>{project.sample && <span className="mw-tag mw-tag-demo">예시 단지</span>}</div><p><Icon name="pin" size={16} />{shown(project.address)}</p></div>
+    <header className="mw-drawer-head"><div><span className="mw-eyebrow">PROJECT / DETAIL</span><div className="mw-title-row"><h2 id="mw-project-title">{project.name}</h2>{project.sample && <span className="mw-tag mw-tag-demo">예시 단지</span>}{materials.data.length > 0 && <span className="mw-tag"><Icon name="layers" size={13} />자재 {materials.data.length}건</span>}</div><p><Icon name="pin" size={16} />{shown(project.address)}</p></div>
       <button ref={closeButton} className="mw-btn mw-square" type="button" aria-label="단지 상세 닫기" onClick={onClose}><Icon name="close" size={19} /></button>
     </header>
-    <div className="mw-drawer-nav"><Tabs<DetailTab> value={tab} onChange={changeTab} label="단지 상세 보기" options={[{ key: 'overview', label: '공고·분양가' }, { key: 'materials', label: '공간별 자재', count: materials.data.length }, { key: 'sources', label: '첨부·출처', count: sources.data.length }]} /></div>
+    <div className="mw-drawer-nav"><Tabs<DetailTab> value={tab} onChange={changeTab} label="단지 상세 보기" options={[{ key: 'overview', label: '단지 정보' }, { key: 'materials', label: '자재 리스트', count: materials.data.length }, { key: 'sources', label: '첨부·출처', count: sources.data.length }]} /></div>
     <div className="mw-drawer-content mw-stack"><Info error>{error || materials.error || sources.error || basket.error}</Info><Info>{notice}</Info>
-      {tab === 'overview' && <><section className="mw-panel"><BlockHead title="단지 공고 정보" eyebrow="ANNOUNCEMENT" icon="buildings" actions={link ? <a className="mw-btn" href={link} target="_blank" rel="noreferrer"><Icon name="link" size={16} />공고 원문 열기</a> : undefined} />
-        <dl className="mw-facts"><div><dt>공고일</dt><dd>{shown(project.date)}</dd></div><div><dt>총 세대수</dt><dd>{project.households != null ? `${number.format(project.households)}세대` : '미확인'}</dd></div><div><dt>시공사</dt><dd>{shown(project.builder)}</dd></div><div><dt>공고 링크</dt><dd>{link ? <a href={link} target="_blank" rel="noreferrer">원문 보기</a> : '미확인'}</dd></div><div><dt>접수 시작일</dt><dd>{shown(project.start)}</dd></div><div><dt>접수 종료일</dt><dd>{shown(project.end)}</dd></div></dl>
-        <div className="mw-grade-info">
-          <div><span className="mw-eyebrow">가격 기준 등급</span><div><span className={'grade-tag ' + gradeClass(project.grade)}><i />{project.grade || '미지정'}</span></div></div>
-          <div><span className="mw-eyebrow">평당가</span><strong>{typeof project.price_per_pyeong === 'number' ? `${number.format(project.price_per_pyeong)}만원` : '미확인'}</strong></div>
-          <p className="mw-hint">{project.grade_basis || '가격 정보로 자동 분류합니다.'} · 평당가 = 최고 분양가 ÷ 공급면적 × 3.3058. 전용 84㎡형 우선(없으면 전체 타입 중간값), 2025년 이전 공고는 같은 지역·연도 순위 기준입니다.</p>
+      {tab === 'overview' && <section className="mw-panel"><BlockHead title="단지 정보" eyebrow="PROJECT" icon="buildings" actions={link ? <a className="mw-btn" href={link} target="_blank" rel="noreferrer"><Icon name="link" size={16} />공고 원문 열기</a> : undefined} />
+        <div className="mw-grade-line">
+          <span className={'grade-tag ' + gradeClass(project.grade)}><i />{project.grade || '미지정'}</span>
+          <span>가격 기준 등급 · {typeof project.price_per_pyeong === 'number' ? `평당 ${number.format(project.price_per_pyeong)}만원` : '평당가 미확인'}</span>
         </div>
-      </section><section className="mw-panel"><BlockHead title="주택형별 분양가" eyebrow="UNIT PRICING" icon="compare" detail="평당가는 공급면적이 확인된 주택형의 최고 분양가를 기준으로 계산한 참고값입니다." />
-        {project.models.length ? <div className="mw-table-wrap"><table className="mw-table"><thead><tr><th>주택형</th><th>공급면적</th><th>최고 분양가</th><th>평당 참고가</th></tr></thead><tbody>{project.models.map((model, index) => {
-          const sqm = area(model.area)
-          return <tr key={`${model.type}-${index}`}><th scope="row">{shown(model.type)}</th><td>{sqm ? `${sqmFormat.format(sqm)}㎡` : '미확인'}</td><td>{money(model.amount)}</td><td>{sqm && model.amount ? money(model.amount / sqm * 3.3058) : '미확인'}</td></tr>
-        })}</tbody></table></div> : <Empty icon="compare" title="확인된 주택형이 없습니다" detail="공고의 공급면적·분양가를 확인한 뒤 표시합니다." />}
-      </section></>}
+        <dl className="mw-facts mw-facts-simple"><div><dt>세대수</dt><dd>{project.households != null ? `${number.format(project.households)}세대` : '미확인'}</dd></div><div><dt>시공사</dt><dd>{shown(project.builder)}</dd></div><div><dt>분양가</dt><dd>{priceSummary}</dd></div><div><dt>공고 링크</dt><dd>{link ? <a href={link} target="_blank" rel="noreferrer">공고 원문 열기</a> : '미확인'}</dd></div></dl>
+        <button type="button" className="mw-btn mw-primary mw-detail-cta" onClick={() => changeTab('materials')}>
+          <Icon name="layers" size={17} />자재 리스트{materials.data.length > 0 && <span className="mw-count">{materials.data.length}</span>}<Icon name="arrow" size={15} />
+        </button>
+        <details className="mw-detail-more">
+          <summary>더보기 <span>주택형별 분양가 · 접수 기간</span></summary>
+          <div className="mw-detail-more-body">
+            <dl className="mw-facts"><div><dt>공고일</dt><dd>{shown(project.date)}</dd></div><div><dt>접수 시작일</dt><dd>{shown(project.start)}</dd></div><div><dt>접수 종료일</dt><dd>{shown(project.end)}</dd></div><div><dt>등급 산정</dt><dd>{project.grade_basis || '가격 정보로 자동 분류'}</dd></div></dl>
+            {project.models.length ? <div className="mw-table-wrap"><table className="mw-table"><thead><tr><th>주택형</th><th>공급면적</th><th>최고 분양가</th><th>평당 참고가</th></tr></thead><tbody>{project.models.map((model, index) => {
+              const sqm = area(model.area)
+              return <tr key={`${model.type}-${index}`}><th scope="row">{shown(model.type)}</th><td>{sqm ? `${sqmFormat.format(sqm)}㎡` : '미확인'}</td><td>{money(model.amount)}</td><td>{sqm && model.amount ? money(model.amount / sqm * 3.3058) : '미확인'}</td></tr>
+            })}</tbody></table></div> : <Empty icon="compare" title="확인된 주택형이 없습니다" detail="공고의 공급면적·분양가를 확인한 뒤 표시합니다." />}
+          </div>
+        </details>
+      </section>}
       {tab === 'materials' && <section className="mw-panel"><BlockHead title="공간별 자재 카드" eyebrow="FINISH SCHEDULE" icon="layers" detail="주택형을 고른 뒤 공간별로 기록을 확인하세요." actions={<button className="mw-btn mw-primary" type="button" onClick={() => { setEditor('new'); setNotice('') }}>＋ 자재 입력</button>} />
         {editor !== null && <div className="mw-inset"><h3>{selected ? '자재 기록 수정' : '새 자재 기록'}</h3><p className="mw-hint">확인하지 못한 값은 비워 두면 ‘미확인’으로 표시됩니다.</p><MaterialForm key={editor} initial={selected ?? { ...blank, unit_type: unitType, room }} sources={sources.data} onSave={saveMaterial} onCancel={() => setEditor(null)} /></div>}
         <Tabs<string> value={unitType} onChange={value => { setUnitType(value); setRoom('') }} label="주택형 선택" options={[{ key: '', label: '전체 주택형' }, ...units.map(key => ({ key, label: key }))]} />

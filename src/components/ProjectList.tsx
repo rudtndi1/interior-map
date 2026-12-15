@@ -6,6 +6,8 @@ export function ProjectList({projects,materials,onSelect,onReset}: {
 }) {
   const [limit,setLimit]=useState(30)
   const [sort,setSort] = useState('recent')
+  const materialCounts = new Map<string, number>()
+  for (const material of materials) materialCounts.set(material.project_id, (materialCounts.get(material.project_id) || 0) + 1)
   const sorted=[...projects].sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'ko'):
     sort==='size'?(b.households??0)-(a.households??0):b.date.localeCompare(a.date))
   return <section className="results-panel"><div className="results-heading">
@@ -18,13 +20,14 @@ export function ProjectList({projects,materials,onSelect,onReset}: {
       {sorted.slice(0,limit).map((p,i)=> <button key={p.id} className={'project-card cat-'+gradeClass(p.grade)} onClick={()=>onSelect(p)}>
         <span className="card-badges"><span className={'grade-tag '+gradeClass(p.grade)}><i/>{p.grade}</span>
           <span className="district-badge">{p.district || p.region}</span>{p.sample&&<span className="example-label">예시</span>}
+          {(materialCounts.get(p.id) || 0) > 0 && <span className="material-badge"><Icon name="layers" size={11}/>자재 {materialCounts.get(p.id)}</span>}
         </span>
         <span className="project-name">{p.name}</span>
         <span className="project-address"><Icon name="pin" size={12}/>{p.address||'주소 미확인'}</span>
         <img className="building-art" src={import.meta.env.BASE_URL+`design/residence-${i%3}.svg`} alt=""/>
         <span className="card-facts"><span>세대수 <b>{p.households?.toLocaleString()??'미확인'}</b></span>
           <i/><span>주택형 <b>{p.models.length}</b></span><i/>
-          <span>자재 <b>{materials.filter(m=>m.project_id===p.id).length}</b></span>
+          <span>자재 <b>{materialCounts.get(p.id) || 0}</b></span>
           <Icon name="right" size={14}/></span>
       </button>)}
       {sorted.length>limit&&<button className="standard-button" onClick={()=>setLimit(n=>n+30)}>

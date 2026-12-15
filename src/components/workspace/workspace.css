@@ -611,3 +611,18 @@ a.mc-source-link:hover { color: #9a6b2f; }
   .mc-lightbox-body { max-height: calc(100dvh - 104px); }
   .mc-lightbox > header, .mc-lightbox-body { padding-inline: 16px; }
 }
+
+/* 단지 정보 간단 보기 */
+.mw-grade-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 14px;color:var(--mw-muted);font-size:12px}
+.mw-facts-simple{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mw-detail-cta{width:100%;justify-content:center;min-height:46px;margin-top:16px;gap:8px}
+.mw-detail-cta .mw-count{margin-left:2px}
+.mw-detail-more{margin-top:14px;border:1px solid var(--mw-line);border-radius:10px;overflow:hidden}
+.mw-detail-more>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:12px 14px;cursor:pointer;
+  font-size:13px;font-weight:650;color:var(--mw-text)}
+.mw-detail-more>summary::-webkit-details-marker{display:none}
+.mw-detail-more>summary::after{content:'+';margin-left:auto;color:var(--mw-muted);font-size:16px;line-height:1}
+.mw-detail-more[open]>summary::after{content:'−'}
+.mw-detail-more>summary span{color:var(--mw-muted);font-size:11px;font-weight:500}
+.mw-detail-more-body{display:grid;gap:14px;padding:0 14px 16px;border-top:1px solid var(--mw-line)}
+.mw-detail-more-body .mw-facts{margin-top:12px}

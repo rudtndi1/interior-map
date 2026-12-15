@@ -116,3 +116,7 @@
 .map-legend,.map-legend strong{font-size:11px}.map-heading h2,.results-heading h2{font-size:16px}
 @media(max-width:1000px){.project-name{font-size:18px}.map-legend,.map-legend strong{font-size:10px}}
 @media(max-width:500px){.map-legend,.map-legend strong{font-size:9px}.project-address{font-size:11px}}
+
+/* 자재 리스트가 있는 단지 표시 */
+.material-badge{display:inline-flex;align-items:center;gap:4px;border-radius:3px;padding:0 6px;line-height:18px;
+  background:#22322b;border:1px solid #4f7562;color:#b9d8c4;font-size:10px;font-weight:600;white-space:nowrap}
