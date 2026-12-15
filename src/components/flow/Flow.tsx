@@ -4,9 +4,11 @@ import { grades, gradeClass } from '../../types'
 import { BrandMark, Icon } from '../Icons'
 import LiveMap from '../LiveMap'
 import { Sources } from '../workspace/Sources'
-import { groupMaterials } from '../workspace/MaterialCard'
-import { safeUrl, shown, useRead } from '../workspace/shared'
-import type { RecordCard, Source } from '../workspace/shared'
+import { ImageLightbox, groupMaterials, itemIcon, summarize, useCardImage } from '../workspace/MaterialCard'
+import type { CardGroup } from '../workspace/MaterialCard'
+import { PurchaseInfo } from '../workspace/Purchase'
+import { MaterialForm, download, message, payload, request, safeUrl, shown, useRead } from '../workspace/shared'
+import type { MaterialFields, RecordCard, Source } from '../workspace/shared'
 import './flow.css'
 
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
@@ -26,15 +28,46 @@ export function Flow({ projects, loading, error, refresh, navigate }: {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [stage, setStage] = useState<'map' | 'materials'>('map')
   const rows = useRead<RecordCard[]>('materials', [])
+  const basket = useRead<number[]>('material-basket', [])
+  const [basketBusy, setBasketBusy] = useState<number | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [toast, setToast] = useState('')
+  const toastTimer = useRef<number | null>(null)
   const selected = projects.find(project => project.id === selectedId) || null
   const projectRows = useMemo(() => selected ? rows.data.filter(row => row.project_id === selected.id) : [], [rows.data, selected])
   const groups = useMemo(() => groupMaterials(projectRows), [projectRows])
   const step = stage === 'materials' ? 3 : selected ? 2 : 1
   const reloadData = () => { rows.reload(); refresh() }
+
+  useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current) }, [])
+  function flash(text: string) {
+    setToast(text)
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(''), 3400)
+  }
   function pick(project: Project) {
     if (project.id !== selectedId) setSelectedId(project.id)
     setStage('map')
   }
+  async function toggleBasket(id: number) {
+    if (basketBusy != null) return
+    const exists = basket.data.includes(id)
+    setBasketBusy(id)
+    try {
+      await request(`material-basket/${id}`, { method: exists ? 'DELETE' : 'PUT' })
+      basket.setData(current => exists ? current.filter(value => value !== id) : [...new Set([...current, id])])
+      flash(exists ? '담은 자재에서 뺐습니다.' : '담은 자재에 담았습니다.')
+    } catch (err) { flash(message(err)) } finally { setBasketBusy(null) }
+  }
+  async function exportBasket() {
+    if (!basket.data.length || exporting) return
+    setExporting(true)
+    try {
+      await download('material-export', '담은-자재.xlsx', projects, basket.data)
+      flash(`담은 자재 ${basket.data.length}개를 엑셀로 내려받았습니다.`)
+    } catch (err) { flash(message(err)) } finally { setExporting(false) }
+  }
+
   return <div className="flow">
     <header className="flow-top">
       <button type="button" className="flow-brand" onClick={() => { setSelectedId(null); setStage('map') }} aria-label="스펙 아틀라스 지도 홈">
@@ -58,10 +91,17 @@ export function Flow({ projects, loading, error, refresh, navigate }: {
     {error && <div className="flow-error" role="status"><Icon name="info" size={15} />{error}</div>}
     {loading ? <div className="flow-loading" role="status"><span className="spinner" />단지를 불러오는 중…</div>
       : stage === 'materials' && selected
-        ? <MaterialsStage project={selected} groups={groups} onBack={() => setStage('map')} />
+        ? <MaterialsStage project={selected} groups={groups} basketIds={basket.data} basketBusy={basketBusy}
+          onToggleBasket={toggleBasket} onBack={() => setStage('map')} onReload={reloadData} />
         : <MapStage projects={projects} selectedId={selectedId} onPick={pick} navigate={navigate} />}
     {stage === 'map' && selected && <ProjectPanel key={selected.id} project={selected} materialCount={groups.length}
       onClose={() => setSelectedId(null)} onMaterials={() => setStage('materials')} onReload={reloadData} />}
+    <button type="button" className="flow-basket" disabled={!basket.data.length || exporting}
+      aria-label={basket.data.length ? `담은 자재 ${basket.data.length}개, 눌러서 엑셀로 내려받기` : '담은 자재가 없습니다'}
+      title={basket.data.length ? '눌러서 엑셀로 내려받기' : '담은 자재가 없습니다'} onClick={() => void exportBasket()}>
+      <Icon name="bookmark" size={17} /><span>담은 자재</span><b>{basket.data.length}</b><small>{exporting ? '만드는 중…' : '엑셀 받기'}</small>
+    </button>
+    {toast && <div className="flow-toast" role="status">{toast}</div>}
   </div>
 }
 
@@ -209,14 +249,145 @@ function ProjectPanel({ project, materialCount, onClose, onMaterials, onReload }
   </aside>
 }
 
-function MaterialsStage({ project, groups, onBack }: {
-  project: Project; groups: ReturnType<typeof groupMaterials>; onBack: () => void
+function MaterialsStage({ project, groups, basketIds, basketBusy, onToggleBasket, onBack, onReload }: {
+  project: Project; groups: CardGroup[]; basketIds: number[]; basketBusy: number | null;
+  onToggleBasket: (id: number) => Promise<void>; onBack: () => void; onReload: () => void
 }) {
+  const [detailKey, setDetailKey] = useState<string | null>(null)
+  const [attachOpen, setAttachOpen] = useState(false)
+  const [imageTick, setImageTick] = useState(0)
+  const sources = useRead<Source[]>(`material-sources?project_id=${encodeURIComponent(project.id)}`, [])
+  const detail = groups.find(group => group.key === detailKey) || null
   return <div className="flow-materials">
     <div className="flow-mat-head">
       <button type="button" className="flow-back" onClick={onBack}><Icon name="arrow" size={15} />단지 정보</button>
-      <div><h1>{project.name}</h1><p>{groups.length ? `${groups.length}개 품목` : '자재가 아직 없습니다'}</p></div>
+      <div>
+        <h1>{project.name}</h1>
+        <p>{groups.length ? `${groups.length}개 품목 · 카드를 눌러 자세히 보기` : '아직 등록된 자재가 없습니다'}</p>
+      </div>
     </div>
-    <div className="flow-empty"><strong>{groups.length ? `자재 ${groups.length}개 품목을 불러왔습니다.` : '자재가 아직 없습니다.'}</strong></div>
+    {groups.length ? <div className="flow-mat-grid">
+      {groups.map(group => <MaterialTile key={`${group.key}-${imageTick}`} group={group} onClick={() => setDetailKey(group.key)} />)}
+    </div> : <div className="flow-mat-empty">
+      <span className="flow-tile-placeholder"><Icon name="layers" size={34} /></span>
+      <strong>자재가 아직 없습니다</strong>
+      <p>공고문 PDF나 원문을 첨부하면 자재 카드가 만들어집니다.</p>
+      <button type="button" className="flow-primary" onClick={() => setAttachOpen(true)}>
+        <Icon name="book" size={17} /><span>자료 첨부하기</span>
+      </button>
+    </div>}
+    {detail && <MaterialDetail key={detail.key} group={detail} basketIds={basketIds} basketBusy={basketBusy}
+      onToggleBasket={onToggleBasket} onClose={() => setDetailKey(null)} onReload={onReload} onImageSaved={() => setImageTick(value => value + 1)} />}
+    {attachOpen && <div className="flow-modal" role="dialog" aria-modal="true" aria-label="자료 첨부하기" onClick={event => { if (event.target === event.currentTarget) setAttachOpen(false) }}>
+      <div className="flow-modal-card flow-sources-modal">
+        <button type="button" className="flow-icon flow-modal-close" aria-label="자료 첨부 닫기" onClick={() => setAttachOpen(false)}><Icon name="close" size={18} /></button>
+        <h2>자료 첨부하기</h2>
+        <p>공고문 PDF를 연결하거나 문서 주소·원문을 등록하면 자재 카드가 자동으로 만들어집니다.</p>
+        <Sources projectId={project.id} items={sources.data} onChange={() => { sources.reload(); onReload() }} />
+      </div>
+    </div>}
+  </div>
+}
+
+function MaterialTile({ group, onClick }: { group: CardGroup; onClick: () => void }) {
+  const image = useCardImage(group.primary.id)
+  return <button type="button" className="flow-tile" onClick={onClick} aria-label={`${group.item} 상세 보기`}>
+    <span className="flow-tile-media">
+      {image.url ? <img src={image.url} alt={`${group.item} 카드 이미지`} loading="lazy" /> : <span className="flow-tile-placeholder"><Icon name={itemIcon(group.item)} size={34} /></span>}
+    </span>
+    <span className="flow-tile-body">
+      <strong>{group.item}</strong>
+      {group.rooms.length > 0 && <small>{group.rooms.join(' · ')}</small>}
+    </span>
+  </button>
+}
+
+function MaterialDetail({ group, basketIds, basketBusy, onToggleBasket, onClose, onReload, onImageSaved }: {
+  group: CardGroup; basketIds: number[]; basketBusy: number | null;
+  onToggleBasket: (id: number) => Promise<void>; onClose: () => void; onReload: () => void; onImageSaved: () => void
+}) {
+  const [zoom, setZoom] = useState(false)
+  const [editId, setEditId] = useState<number | null>(null)
+  const [notice, setNotice] = useState('')
+  const image = useCardImage(group.primary.id)
+  const primary = group.primary
+  const inBasket = basketIds.includes(primary.id)
+  const editItem = editId != null ? group.items.find(item => item.id === editId) || null : null
+  const sourceLink = group.sourceLinks[0]
+  const sourceLabel = primary.source_page ? `공고문 ${primary.source_page}쪽` : (sourceLink?.label || '미확인')
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !zoom) onClose() }
+    document.addEventListener('keydown', onKey)
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = previous }
+  }, [onClose, zoom])
+  async function saveEdit(form: MaterialFields) {
+    if (!editItem) return
+    await request(`materials/${editItem.id}`, payload('PUT', form))
+    setEditId(null); setNotice('자재 정보를 저장했습니다.'); onReload()
+  }
+  return <div className="flow-modal" role="dialog" aria-modal="true" aria-label={`${group.item} 상세`} onClick={event => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="flow-modal-card">
+      <button type="button" className="flow-icon flow-modal-close" aria-label="자재 상세 닫기" onClick={onClose}><Icon name="close" size={18} /></button>
+      <div className="flow-detail-grid">
+        <div className="flow-detail-media">
+          <button type="button" className="flow-detail-image" onClick={() => setZoom(true)} aria-label={`${group.item} 이미지 크게 보기 · 이미지 고르기`}>
+            {image.url ? <img src={image.url} alt={`${group.item} 이미지`} /> : <span className="flow-tile-placeholder"><Icon name={itemIcon(group.item)} size={46} /></span>}
+            <span className="flow-detail-imagehint"><Icon name="search" size={12} />이미지 크게 보기</span>
+          </button>
+        </div>
+        <div className="flow-detail-info">
+          <span className="flow-kicker">자재 상세</span>
+          <h2>{group.item}</h2>
+          {group.rooms.length > 0 && <div className="flow-detail-rooms">{group.rooms.map(room => <span key={room}>{room}</span>)}</div>}
+          {group.raw && <p className="flow-detail-summary">{group.raw}</p>}
+          <dl className="flow-detail-data">
+            <div><dt>브랜드</dt><dd>{group.brand || '미확인'}</dd></div>
+            <div><dt>상품명</dt><dd>{group.product || '미확인'}</dd></div>
+            <div><dt>규격</dt><dd>{group.spec || '미확인'}</dd></div>
+            <div><dt>출처</dt><dd>{sourceLink?.href ? <a href={sourceLink.href} target="_blank" rel="noreferrer">{sourceLabel}</a> : sourceLabel}</dd></div>
+          </dl>
+          <button type="button" className={'flow-primary flow-add' + (inBasket ? ' is-added' : '')} aria-pressed={inBasket}
+            disabled={basketBusy !== null} onClick={() => void onToggleBasket(primary.id)}>
+            <Icon name={inBasket ? 'check' : 'bookmark'} size={17} />
+            <span>{inBasket ? '담김 · 눌러서 빼기' : '담기'}</span>
+            {basketBusy === primary.id && <small>처리 중…</small>}
+          </button>
+          {notice && <p className="flow-toast-inline" role="status">{notice}</p>}
+          <details className="flow-detail-more">
+            <summary>더보기 <span>원문 · 타입별 차이 · 구매 정보 · 수정</span></summary>
+            <div className="flow-detail-more-body">
+              <div className="mw-panel flow-mini-panel">
+                {group.variants.length > 1 && <section>
+                  <h3>타입별 차이</h3>
+                  <ul className="flow-variant-list">{group.variants.map(variant => <li key={variant.key}>
+                    <span className="mc-type">{variant.type === '공통' && variant.item.room ? variant.item.room : variant.type}</span>
+                    <span>{[variant.brand, variant.product, variant.spec].filter(Boolean).join(' · ') || summarize(variant.raw, 80).summary || '내용 미확인'}</span>
+                    <button type="button" className="flow-linkbtn" onClick={() => { setEditId(variant.item.id); setNotice('') }}>수정</button>
+                  </li>)}</ul>
+                </section>}
+                {group.raw && <section><h3>원문</h3><p className="flow-original">{group.raw}</p></section>}
+                <section>
+                  <h3>수정</h3>
+                  {editItem ? <MaterialForm key={editItem.id} initial={editItem} onSave={saveEdit} onCancel={() => setEditId(null)} submitTitle="수정 저장" />
+                    : <div className="flow-edit-row">
+                      <span>자재 정보를 고칠 수 있습니다.</span>
+                      <button type="button" className="flow-btn" onClick={() => { setEditId(group.variants.length > 1 ? group.variants[0].item.id : primary.id); setNotice('') }}>
+                        <Icon name="draft" size={14} />수정
+                      </button>
+                    </div>}
+                </section>
+                <section>
+                  <h3>구매 정보</h3>
+                  <PurchaseInfo item={primary} />
+                </section>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+    {zoom && <ImageLightbox materialId={primary.id} title={group.item} savedUrl={image.url} onClose={() => setZoom(false)} onSaved={() => { image.reload(); onImageSaved(); onReload() }} />}
   </div>
 }

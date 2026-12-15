@@ -100,7 +100,7 @@ export function groupMaterials(rows: RecordCard[]): CardGroup[] {
 
 const uploadUrl = (path: string) => `${import.meta.env.BASE_URL}uploads/${path}`
 
-function useCardImage(materialId: number) {
+export function useCardImage(materialId: number) {
   const [path, setPath] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
   useEffect(() => {
@@ -112,7 +112,7 @@ function useCardImage(materialId: number) {
   return { url: path ? uploadUrl(path) : '', reload: () => setVersion(value => value + 1) }
 }
 
-function ImageLightbox({ materialId, title, savedUrl, onClose, onSaved }: {
+export function ImageLightbox({ materialId, title, savedUrl, onClose, onSaved }: {
   materialId: number; title: string; savedUrl: string; onClose: () => void; onSaved: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
