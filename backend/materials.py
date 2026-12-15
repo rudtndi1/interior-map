@@ -84,6 +84,10 @@ def init_materials():
         conn.executemany('''INSERT OR IGNORE INTO materials
             (id, project_id, unit_type, room, item, brand, product, spec, option, source, example)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '화면 사용법 안내용 예시 · 원문 없음', 1)''', EXAMPLES)
+        # 추출 후보는 수동 승인을 기다리지 않고 바로 자재 카드로 등록한다.
+        rows = conn.execute(REVIEW_SELECT + " WHERE r.status='pending' ORDER BY r.id").fetchall()
+        for row in rows:
+            auto_approve_review(conn, row)
 @router.on_event('startup')
 def startup():
     init_materials()
@@ -271,7 +275,19 @@ def extract_source(source_id: int):
             return {'count': total, 'existing': True}
         conn.executemany('INSERT INTO material_reviews(source_id, page, raw_line, excerpt, room_guess, item_guess) '
                          'VALUES (?, ?, ?, ?, ?, ?)', ((source_id, *row) for row in candidates))
-    return {'count': len(candidates), 'existing': False}
+        rows = conn.execute(REVIEW_SELECT + " WHERE r.source_id=? AND r.status='pending' ORDER BY r.id", (source_id,)).fetchall()
+        for row in rows:
+            auto_approve_review(conn, row)
+    return {'count': len(candidates), 'existing': False, 'materials': len(rows)}
+def auto_approve_review(conn, row):
+    data = {
+        'unit_type': '공통', 'room': row['room_guess'] or '공통', 'item': row['item_guess'] or '자재',
+        'brand': '', 'product': row['raw_line'][:200], 'spec': '', 'option': '',
+        'source': row['source_title'] + (f" · {row['page']}쪽" if row['page'] else ''), 'verified_date': '',
+    }
+    material = insert_material(conn, row['project_id'], data, row['source_id'], row['page'] or None)
+    conn.execute("UPDATE material_reviews SET status='approved', material_id=? WHERE id=?", (material['id'], row['id']))
+    return material
 REVIEW_SELECT = '''SELECT r.*, s.project_id, s.title AS source_title, s.kind AS source_kind,
     CASE WHEN s.kind='text' THEN '' ELSE s.value END AS source_value
     FROM material_reviews r JOIN material_sources s ON s.id=r.source_id'''

@@ -53,15 +53,12 @@ class ArchiveFlow(unittest.TestCase):
         source = m.add_source(m.SourceInput(project_id=self.pid, title='점검용 원문', kind='managed', value='test.pdf'))
         extracted = m.extract_source(source['id'])
         self.assertEqual(extracted['count'], 1)
-        self.assertEqual(m.materials(self.pid), [])
-        candidate = m.reviews('pending')[0]
-        self.assertEqual(candidate['page'], 1)
-        self.assertIn('바닥재', candidate['raw_line'])
-        record = m.approve_review(candidate['id'], self.record)
         self.assertEqual(m.reviews('pending'), [])
-        self.assertEqual(len(m.materials(self.pid)), 1)
-        with self.assertRaises(HTTPException):
-            m.approve_review(candidate['id'], self.record)
+        records = m.materials(self.pid)
+        self.assertEqual(len(records), 1)
+        record = records[0]
+        self.assertEqual(record['source_page'], 1)
+        self.assertIn('바닥재', record['product'])
         m.update_material(record['id'], self.record.model_copy(update={'spec': '확인한 규격'}))
         m.add_to_basket(record['id'])
         self.assertIn(record['id'], m.basket())
@@ -91,9 +88,8 @@ class ArchiveFlow(unittest.TestCase):
         with self.assertRaises(HTTPException):
             m.save_draft(m.DraftInput(recommendation_ids=[-1]))
         source = m.add_source(m.SourceInput(project_id=self.pid, title='등록 원문', kind='text', value='주방 상판 미확인'))
-        m.extract_source(source['id']); candidate = m.reviews('pending')[0]
-        m.exclude_review(candidate['id'])
-        self.assertEqual(len(m.materials(self.pid)), 1)
+        m.extract_source(source['id'])
+        self.assertEqual(len(m.materials(self.pid)), 2)
         with self.assertRaises(HTTPException):
             m.create_material(self.record.model_copy(update={'verified_date':'2026-99-30'}), self.pid)
 
