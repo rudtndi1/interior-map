@@ -60,7 +60,7 @@ export function Library({ rows, projects, basket, open, loading, actual }: { row
     <Info error>{basket.error}</Info><Info>{basket.notice}</Info>
     {result.length ? <div className="mw-card-grid">{result.map(row => {
       const project = lookup.get(row.project_id)
-      return <Card key={row.id} item={row} project={labelProject(projects, row.project_id)} footer={!isDemo(row) ? <PurchaseInfo item={row} /> : undefined} actions={<>{project && <button className="mw-btn" type="button" onClick={() => open(project)}>단지 상세 <Icon name="arrow" size={14} /></button>}<BasketButton item={row} basket={basket} /></>} />
+      return <Card key={row.id} item={row} project={labelProject(projects, row.project_id)} footer={<PurchaseInfo item={row} />} actions={<>{project && <button className="mw-btn" type="button" onClick={() => open(project)}>단지 상세 <Icon name="arrow" size={14} /></button>}<BasketButton item={row} basket={basket} /></>} />
     })}</div> : <Empty title={emptyTitle} detail={emptyDetail} />}
   </section><PurchaseRequests projects={projects} /></div>
 }
